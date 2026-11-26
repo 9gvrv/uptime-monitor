@@ -3,7 +3,11 @@ import { ApiError } from "../lib/apiError.js";
 import type { AppEnv } from "./auth.js";
 
 /** Rate limiter bindings declared in `wrangler.jsonc`. */
-export type RateLimitBinding = "DEV_RATE_LIMITER" | "AUTH_RATE_LIMITER";
+export type RateLimitBinding =
+  | "DEV_RATE_LIMITER"
+  | "AUTH_RATE_LIMITER"
+  | "OTP_SEND_RATE_LIMITER"
+  | "OTP_VERIFY_RATE_LIMITER";
 
 /** A fixed key, or one derived from the request (e.g. the authenticated user id). */
 type RateLimitKey = string | ((c: Context<AppEnv>) => string);

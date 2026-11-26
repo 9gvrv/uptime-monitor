@@ -10,6 +10,11 @@ export type Bindings = {
   APP_VERSION?: string;
   DATABASE_URL?: string;
   JWT_SECRET?: string;
+  // Outbound email. Both OTP and future incident emails go through sendEmail().
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  // Optional HMAC key for verification codes; derived from JWT_SECRET if unset.
+  OTP_SECRET?: string;
   NODE_ENV?: string;
   LOG_LEVEL?: string;
   // Optional tag for scheduled checks. ScheduledController has no `colo`,
@@ -17,6 +22,8 @@ export type Bindings = {
   REGION?: string;
   DEV_RATE_LIMITER: RateLimit;
   AUTH_RATE_LIMITER: RateLimit;
+  OTP_SEND_RATE_LIMITER: RateLimit;
+  OTP_VERIFY_RATE_LIMITER: RateLimit;
 };
 
 const configSchema = z.object({
@@ -30,6 +37,11 @@ const configSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   jwt_secret: z.string().min(1),
+  // Optional because development logs emails instead of sending them, and the
+  // OTP key falls back to a domain-separated derivation of jwt_secret.
+  resend_api_key: z.string().min(1).optional(),
+  email_from: z.string().min(1).optional(),
+  otp_secret: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -49,6 +61,9 @@ export function parseConfig(env: Bindings): Config {
     node_env: env.NODE_ENV,
     log_level: env.LOG_LEVEL,
     jwt_secret: env.JWT_SECRET,
+    resend_api_key: env.RESEND_API_KEY,
+    email_from: env.EMAIL_FROM,
+    otp_secret: env.OTP_SECRET,
   });
 
   if (!parsed.success) {

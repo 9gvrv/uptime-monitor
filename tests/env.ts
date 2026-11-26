@@ -19,4 +19,6 @@ export const TEST_ENV: Bindings = {
   LOG_LEVEL: "silent",
   DEV_RATE_LIMITER: unlimitedRateLimiter(),
   AUTH_RATE_LIMITER: unlimitedRateLimiter(),
+  OTP_SEND_RATE_LIMITER: unlimitedRateLimiter(),
+  OTP_VERIFY_RATE_LIMITER: unlimitedRateLimiter(),
 };
