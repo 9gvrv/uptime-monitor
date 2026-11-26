@@ -9,12 +9,13 @@ import { logger } from "../../lib/logger.js";
 import { getPagination } from "../../lib/pagination.js";
 import { readJson } from "../../lib/readJson.js";
 import { type AppEnv, requireAuth } from "../../middleware/auth.js";
+import { requireVerifiedEmail } from "../../middleware/verifiedEmail.js";
 import { monitors } from "../monitors/schema.js";
 import { groups } from "./schema.js";
 
 const router = new Hono<AppEnv>();
 
-router.get("/", requireAuth, async (c) => {
+router.get("/", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("GET /groups");
   const db = getDb(getConfig(c.env).database_url);
   const { id } = c.get("user");
@@ -38,7 +39,7 @@ router.get("/", requireAuth, async (c) => {
   );
 });
 
-router.get("/:id/monitors", requireAuth, async (c) => {
+router.get("/:id/monitors", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("GET /groups/:id/monitors");
   const db = getDb(getConfig(c.env).database_url);
   const userId = c.get("user").id;
@@ -77,7 +78,7 @@ router.get("/:id/monitors", requireAuth, async (c) => {
   );
 });
 
-router.get("/:id", requireAuth, async (c) => {
+router.get("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
 
@@ -103,7 +104,7 @@ router.get("/:id", requireAuth, async (c) => {
   );
 });
 
-router.post("/", requireAuth, async (c) => {
+router.post("/", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("POST /groups");
   const db = getDb(getConfig(c.env).database_url);
   const { id } = c.get("user");
@@ -158,7 +159,7 @@ router.post("/", requireAuth, async (c) => {
   );
 });
 
-router.put("/:id", requireAuth, async (c) => {
+router.put("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("PUT /groups/:id");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
@@ -228,7 +229,7 @@ router.put("/:id", requireAuth, async (c) => {
   );
 });
 
-router.delete("/:id", requireAuth, async (c) => {
+router.delete("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("DELETE /groups/:id");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));

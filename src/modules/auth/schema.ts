@@ -13,6 +13,8 @@ export const signupSchema = z
 
 export const signupReturnSchema = z.object({
   email: z.email(),
+  token: z.string(),
+  emailVerified: z.boolean(),
 });
 
 export const loginSchema = z.object({
@@ -23,4 +25,9 @@ export const loginSchema = z.object({
 export const loginReturnSchema = z.object({
   email: z.email(),
   token: z.string(),
+  emailVerified: z.boolean(),
+});
+
+export const verifyCodeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, "Code must be 6 digits"),
 });

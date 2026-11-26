@@ -13,6 +13,7 @@ import { readJson } from "../../lib/readJson.js";
 import { runMonitorCheck } from "../../lib/runMonitorCheck.js";
 import { type AppEnv, requireAuth } from "../../middleware/auth.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
+import { requireVerifiedEmail } from "../../middleware/verifiedEmail.js";
 import { groups } from "../groups/schema.js";
 import { healthChecks, monitors } from "./schema.js";
 import {
@@ -24,7 +25,7 @@ import {
 
 const router = new Hono<AppEnv>();
 
-router.get("/", requireAuth, async (c) => {
+router.get("/", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("GET /monitors");
   const db = getDb(getConfig(c.env).database_url);
   const { id } = c.get("user");
@@ -48,7 +49,7 @@ router.get("/", requireAuth, async (c) => {
   );
 });
 
-router.get("/:id", requireAuth, async (c) => {
+router.get("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
 
@@ -74,7 +75,7 @@ router.get("/:id", requireAuth, async (c) => {
   );
 });
 
-router.post("/", requireAuth, async (c) => {
+router.post("/", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("POST /monitors");
   const db = getDb(getConfig(c.env).database_url);
   const { id } = c.get("user");
@@ -143,7 +144,7 @@ router.post("/", requireAuth, async (c) => {
   }
 });
 
-router.delete("/:id", requireAuth, async (c) => {
+router.delete("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
 
@@ -168,7 +169,7 @@ router.delete("/:id", requireAuth, async (c) => {
   );
 });
 
-router.put("/:id", requireAuth, async (c) => {
+router.put("/:id", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("PUT /monitors/:id");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
@@ -251,7 +252,7 @@ router.put("/:id", requireAuth, async (c) => {
 /**
  * Update the group of a monitor.
  */
-router.put("/:id/group", requireAuth, async (c) => {
+router.put("/:id/group", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("PUT /monitors/:id/group");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
@@ -361,6 +362,7 @@ router.post(
 router.post(
   "/:id/check",
   requireAuth,
+  requireVerifiedEmail,
   rateLimit(
     "AUTH_RATE_LIMITER",
     (c) => `monitor:check:user:${c.get("user").id}`,
@@ -399,7 +401,7 @@ router.post(
   },
 );
 
-router.get("/:id/check", requireAuth, async (c) => {
+router.get("/:id/check", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("GET /monitors/:id/check");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));
@@ -452,7 +454,7 @@ router.get("/:id/check", requireAuth, async (c) => {
   );
 });
 
-router.get("/:id/summary", requireAuth, async (c) => {
+router.get("/:id/summary", requireAuth, requireVerifiedEmail, async (c) => {
   logger.info("GET /monitors/:id/summary");
   const db = getDb(getConfig(c.env).database_url);
   const id = Number(c.req.param("id"));

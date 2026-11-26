@@ -161,9 +161,16 @@ Never drop/recreate production tables to work around this.
 
 - `GET /` — returns the app name and version
 - `GET /health` — pings the database
-- `POST /api/v1/auth/signup`
-- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/signup` — returns a JWT and `emailVerified: false`
+- `POST /api/v1/auth/login` — returns a JWT and `emailVerified`
 - `GET /api/v1/auth/me` — requires `Authorization: Bearer <token>`
+- `POST /api/v1/auth/email/request-code` — JWT required, 60s resend cooldown
+- `POST /api/v1/auth/email/verify` — JWT required, body `{ "code": "123456" }`
+- `/api/v1/monitors/*`, `/api/v1/groups/*` — JWT **and** a verified email
+
+With `NODE_ENV=development`, verification codes are logged by `wrangler dev`
+instead of being sent via Resend. Existing accounts were backfilled as verified
+by the email-verification migration, so they keep working after enforcement.
 
 ## Project structure
 
@@ -174,12 +181,15 @@ src/
   cron.ts               scheduled handler: due monitors -> runMonitorCheck
   config.ts             env/bindings validation (zod)
   lib/runMonitorCheck.ts  shared check flow (fetch -> insert -> reschedule)
+  lib/email.ts          single outbound email client (Resend / dev logging)
+  lib/emailVerification.ts  OTP generation, HMAC hashing and verification
   lib/logger.ts         Worker-compatible JSON logger
   db/connection.ts      lazily-cached Drizzle client (Neon HTTP)
   db/dbUtils.ts         retry/error helpers
   middleware/rateLimit.ts  Cloudflare rate-limiting binding middleware
+  middleware/verifiedEmail.ts  403 gate for monitors/groups
   modules/
-    users/schema.ts     users table
+    users/schema.ts     users + email_verification_code tables
     monitors/schema.ts  monitors table
 drizzle/                generated SQL migrations
 wrangler.jsonc          Worker config (entry, vars, rate limiting, compatibility)

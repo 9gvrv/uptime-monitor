@@ -1,0 +1,24 @@
+info:
+  name: email request code
+  type: http
+  seq: 21
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/v1/auth/email/request-code"
+  headers:
+    - name: Authorization
+      value: Bearer {{token}}
+  # In NODE_ENV=development the generic 202 response is expected and the
+  # six-digit code is printed in the `wrangler dev` console (no email is sent).
+  body:
+    type: json
+    data: ""
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -5,6 +5,8 @@ info:
 
 http:
   method: POST
+  # Response data now contains { email, token, emailVerified }.
+  # Copy `token` into the dev environment to use the authenticated requests.
   url: "{{baseURL}}/api/v1/auth/login"
   body:
     type: json
