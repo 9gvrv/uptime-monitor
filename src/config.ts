@@ -10,8 +10,11 @@ export type Bindings = {
   APP_VERSION?: string;
   DATABASE_URL?: string;
   JWT_SECRET?: string;
-  // Outbound email. Both OTP and future incident emails go through sendEmail().
-  RESEND_API_KEY?: string;
+  // Outbound email. Both OTP and future incident emails go through sendEmail(),
+  // which talks to the Gmail API using an OAuth2 refresh token.
+  GMAIL_CLIENT_ID?: string;
+  GMAIL_CLIENT_SECRET?: string;
+  GMAIL_REFRESH_TOKEN?: string;
   EMAIL_FROM?: string;
   // Optional HMAC key for verification codes; derived from JWT_SECRET if unset.
   OTP_SECRET?: string;
@@ -39,7 +42,9 @@ const configSchema = z.object({
   jwt_secret: z.string().min(1),
   // Optional because development logs emails instead of sending them, and the
   // OTP key falls back to a domain-separated derivation of jwt_secret.
-  resend_api_key: z.string().min(1).optional(),
+  gmail_client_id: z.string().min(1).optional(),
+  gmail_client_secret: z.string().min(1).optional(),
+  gmail_refresh_token: z.string().min(1).optional(),
   email_from: z.string().min(1).optional(),
   otp_secret: z.string().min(1).optional(),
 });
@@ -61,7 +66,9 @@ export function parseConfig(env: Bindings): Config {
     node_env: env.NODE_ENV,
     log_level: env.LOG_LEVEL,
     jwt_secret: env.JWT_SECRET,
-    resend_api_key: env.RESEND_API_KEY,
+    gmail_client_id: env.GMAIL_CLIENT_ID,
+    gmail_client_secret: env.GMAIL_CLIENT_SECRET,
+    gmail_refresh_token: env.GMAIL_REFRESH_TOKEN,
     email_from: env.EMAIL_FROM,
     otp_secret: env.OTP_SECRET,
   });

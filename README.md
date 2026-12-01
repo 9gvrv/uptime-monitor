@@ -50,13 +50,23 @@ by default, so there is only one local environment file to maintain.
 `wrangler.jsonc` is already configured (`main: src/worker.ts`,
 `nodejs_compat`).
 
-1. Log in and set the two secrets (they are never written to the config file):
+1. Log in and set the Worker secrets (they are never written to the config file):
 
    ```bash
    pnpm wrangler login
    pnpm wrangler secret put DATABASE_URL
    pnpm wrangler secret put JWT_SECRET
+   pnpm wrangler secret put GMAIL_CLIENT_ID
+   pnpm wrangler secret put GMAIL_CLIENT_SECRET
+   pnpm wrangler secret put GMAIL_REFRESH_TOKEN
+   pnpm wrangler secret put EMAIL_FROM
    ```
+
+   The Gmail values come from a Google Cloud OAuth2 client with the Gmail API
+   enabled and the `gmail.send` scope. Generate the refresh token once with the
+   OAuth 2.0 Playground, using your OAuth client ID/secret. `EMAIL_FROM` must be
+   your Gmail address (or a verified “Send as” alias). See
+   [Email delivery](#email-delivery).
 
 2. Create a gitignored `.env.production` containing only the production
    connection string, then apply migrations:
@@ -92,14 +102,21 @@ observability and can be streamed with `pnpm wrangler tail`.
 
 ## Environment variables
 
-| Variable       | Required | Default       | Description                                                        |
-| -------------- | -------- | ------------- | ------------------------------------------------------------------ |
-| `APP_NAME`     | yes      | —             | App name returned by the API                                       |
-| `APP_VERSION`  | yes      | —             | App version returned by the API                                    |
-| `DATABASE_URL` | yes      | —             | PostgreSQL connection string                                       |
-| `JWT_SECRET`   | yes      | —             | HMAC secret used to sign JWTs                                      |
-| `NODE_ENV`     | no       | `development` | `development` / `test` / `production`                              |
-| `LOG_LEVEL`    | no       | `info`        | `fatal` / `error` / `warn` / `info` / `debug` / `trace` / `silent` |
+| Variable              | Required | Default                    | Description                                                        |
+| --------------------- | -------- | -------------------------- | ------------------------------------------------------------------ |
+| Variable              | Required | Default                    | Description                                                        |
+| --------------------  | -------- | -------------------------- | ------------------------------------------------------------------ |
+| `APP_NAME`            | yes      | —                          | App name returned by the API                                       |
+| `APP_VERSION`         | yes      | —                          | App version returned by the API                                    |
+| `DATABASE_URL`        | yes      | —                          | PostgreSQL connection string                                       |
+| `JWT_SECRET`          | yes      | —                          | HMAC secret used to sign JWTs                                      |
+| `GMAIL_CLIENT_ID`     | prod     | —                          | OAuth2 client ID for the Gmail API                                 |
+| `GMAIL_CLIENT_SECRET` | prod     | —                          | OAuth2 client secret for the Gmail API                             |
+| `GMAIL_REFRESH_TOKEN` | prod     | —                          | Long-lived OAuth2 refresh token (`gmail.send`)                     |
+| `EMAIL_FROM`          | prod     | —                          | Gmail sender address used by `sendEmail()`                         |
+| `OTP_SECRET`          | no       | derived from `JWT_SECRET`  | Optional HMAC key override for verification codes                  |
+| `NODE_ENV`            | no       | `development`              | `development` / `test` / `production`                              |
+| `LOG_LEVEL`           | no       | `info`                     | `fatal` / `error` / `warn` / `info` / `debug` / `trace` / `silent` |
 
 - Locally these come from `.dev.vars` (secrets) and `wrangler.jsonc` `vars`
   (non-secrets). `wrangler dev` loads them into `c.env`.
@@ -107,16 +124,32 @@ observability and can be streamed with `pnpm wrangler tail`.
 - The migration and Studio commands load `.dev.vars` by default, or
   `.env.production` when `ENV_FILE=.env.production` is set.
 
+### Email delivery
+
+`sendEmail()` in `src/lib/email.ts` is the single outbound client: OTP codes now,
+incident notifications later. It talks to the Gmail API over HTTPS (SMTP is not
+available in Workers). With `NODE_ENV=development` or `test`, nothing is sent —
+the message, including the plain OTP, is logged to the console.
+
+For Gmail setup: create a Google Cloud project, enable the Gmail API, configure
+an External OAuth consent screen with your address as a Test user, create a
+Desktop-app OAuth client, and use the OAuth 2.0 Playground with the
+`https://www.googleapis.com/auth/gmail.send` scope to generate a refresh token.
+While the consent screen is in Testing, refresh tokens expire after about seven
+days; regenerate the token and re-run `wrangler secret put GMAIL_REFRESH_TOKEN`
+when sends start returning 502. Personal Gmail accounts allow roughly 500
+messages/day, which is ample for this project.
+
 ## Environments and migrations
 
 Do not comment database URLs in and out of one file. Use one file per target:
 
-| File               | Used by                                           | Contents                                 |
-| ------------------ | ------------------------------------------------- | ---------------------------------------- |
-| `.dev.vars`        | `pnpm dev`, `pnpm db:migrate`, `pnpm db:studio`   | Local DB + app secrets                   |
-| `.env.production`  | `pnpm db:migrate:prod`, `pnpm db:studio:prod`     | Production DB only (gitignored)          |
-| Cloudflare secrets | the deployed Worker                               | Production `DATABASE_URL` + `JWT_SECRET` |
-| `wrangler.jsonc`   | local Worker (`wrangler dev`) and deployed Worker | Non-secret `vars`                        |
+| File               | Used by                                           | Contents                                       |
+| ------------------ | ------------------------------------------------- | ---------------------------------------------- |
+| `.dev.vars`        | `pnpm dev`, `pnpm db:migrate`, `pnpm db:studio`   | Local DB + app secrets                         |
+| `.env.production`  | `pnpm db:migrate:prod`, `pnpm db:studio:prod`     | Production DB only (gitignored)                |
+| Cloudflare secrets | the deployed Worker                               | Production DB URL, JWT and Gmail OAuth secrets |
+| `wrangler.jsonc`   | local Worker (`wrangler dev`) and deployed Worker | Non-secret `vars`                              |
 
 Typical flow after changing a schema:
 

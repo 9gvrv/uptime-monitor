@@ -56,7 +56,14 @@
   // and so generated types include them. Values are set with
   // `wrangler secret put <NAME>` — never committed here.
   "secrets": {
-    "required": ["DATABASE_URL", "JWT_SECRET", "RESEND_API_KEY", "EMAIL_FROM"]
+    "required": [
+      "DATABASE_URL",
+      "JWT_SECRET",
+      "GMAIL_CLIENT_ID",
+      "GMAIL_CLIENT_SECRET",
+      "GMAIL_REFRESH_TOKEN",
+      "EMAIL_FROM"
+    ]
   },
 
   // Structured logs are visible in `wrangler tail` and the dashboard.
@@ -70,9 +77,9 @@
     "crons": ["* * * * *"]
   },
 
-  // Non-secret configuration. Secrets (DATABASE_URL, JWT_SECRET,
-  // RESEND_API_KEY, EMAIL_FROM) are set with `wrangler secret put <NAME>` and
-  // are NOT stored in this file.
+  // Non-secret configuration. Secrets (DATABASE_URL, JWT_SECRET, Gmail OAuth
+  // credentials, EMAIL_FROM) are set with `wrangler secret put <NAME>` and are
+  // NOT stored in this file.
   "vars": {
     "APP_NAME": "uptime-monitor",
     "APP_VERSION": "1.0.0",
