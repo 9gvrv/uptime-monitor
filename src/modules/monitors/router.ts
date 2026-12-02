@@ -14,6 +14,11 @@ import { runMonitorCheck } from "../../lib/runMonitorCheck.js";
 import { type AppEnv, requireAuth } from "../../middleware/auth.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
 import { requireVerifiedEmail } from "../../middleware/verifiedEmail.js";
+import { certificateChecks } from "../certificates/schema.js";
+import {
+  EXPIRY_WARNING_DAYS,
+  ReturnCertificateCheck,
+} from "../certificates/validationSchema.js";
 import { groups } from "../groups/schema.js";
 import { healthChecks, monitors } from "./schema.js";
 import {
@@ -188,11 +193,19 @@ router.put("/:id", requireAuth, requireVerifiedEmail, async (c) => {
 
   // The schema drops unknown keys, so callers cannot change userId, id,
   // groupId or timestamps through this route. Only supplied fields are set.
-  const { name, url, isActive, intervalSeconds, timeoutMs } = parsed.data;
+  const {
+    name,
+    url,
+    isActive,
+    certificateCheckEnabled,
+    intervalSeconds,
+    timeoutMs,
+  } = parsed.data;
   const updates: {
     name?: string;
     url?: string;
     isActive?: boolean;
+    certificateCheckEnabled?: boolean;
     intervalSeconds?: number;
     timeoutMs?: number;
     updatedAt?: Date;
@@ -200,6 +213,7 @@ router.put("/:id", requireAuth, requireVerifiedEmail, async (c) => {
     ...(name !== undefined && { name }),
     ...(url !== undefined && { url }),
     ...(isActive !== undefined && { isActive }),
+    ...(certificateCheckEnabled !== undefined && { certificateCheckEnabled }),
     ...(intervalSeconds !== undefined && { intervalSeconds }),
     ...(timeoutMs !== undefined && { timeoutMs }),
   };
@@ -539,6 +553,68 @@ router.get("/:id/summary", requireAuth, requireVerifiedEmail, async (c) => {
         overallStatus: overallStatus[0] ?? null,
         uptimePercentage,
       },
+    }),
+  );
+});
+
+/**
+ * Latest TLS certificate snapshot for a monitor. Only one row is kept, so
+ * there is no need for pagination here.
+ */
+router.get("/:id/certificate", requireAuth, requireVerifiedEmail, async (c) => {
+  logger.info("GET /monitors/:id/certificate");
+  const db = getDb(getConfig(c.env).database_url);
+  const id = Number(c.req.param("id"));
+
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new ApiError({ statusCode: 400, message: "Invalid monitor ID" });
+  }
+
+  // Same ownership rule as every other monitor-scoped route.
+  const [monitor] = await withRetry(() =>
+    db
+      .select({ id: monitors.id })
+      .from(monitors)
+      .where(and(eq(monitors.id, id), eq(monitors.userId, c.get("user").id)))
+      .limit(1),
+  );
+
+  if (!monitor)
+    throw new ApiError({ statusCode: 404, message: "Monitor not found" });
+
+  const [certificate] = await withRetry(() =>
+    db
+      .select()
+      .from(certificateChecks)
+      .where(eq(certificateChecks.monitorId, id))
+      .limit(1),
+  );
+
+  if (!certificate) {
+    return c.json(
+      new ApiResponse({
+        statusCode: 200,
+        message: "No certificate check yet",
+        data: null,
+      }),
+    );
+  }
+
+  const daysRemaining = certificate.validTo
+    ? Math.ceil((certificate.validTo.getTime() - Date.now()) / 86_400_000)
+    : null;
+
+  return c.json(
+    new ApiResponse({
+      statusCode: 200,
+      message: "Certificate check",
+      data: ReturnCertificateCheck.parse({
+        ...certificate,
+        daysRemaining,
+        // Negative values (already expired) are flagged too.
+        expiringSoon:
+          daysRemaining !== null && daysRemaining <= EXPIRY_WARNING_DAYS,
+      }),
     }),
   );
 });

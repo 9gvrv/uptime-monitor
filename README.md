@@ -115,6 +115,8 @@ observability and can be streamed with `pnpm wrangler tail`.
 | `GMAIL_REFRESH_TOKEN` | prod     | —                          | Long-lived OAuth2 refresh token (`gmail.send`)                     |
 | `EMAIL_FROM`          | prod     | —                          | Gmail sender address used by `sendEmail()`                         |
 | `OTP_SECRET`          | no       | derived from `JWT_SECRET`  | Optional HMAC key override for verification codes                  |
+| `CERT_CHECK_URL`      | no       | —                          | Base URL of the external certificate checker (e.g. `https://…/`)   |
+| `CERT_CHECK_SECRET`   | no       | —                          | Shared secret sent to the certificate checker                      |
 | `NODE_ENV`            | no       | `development`              | `development` / `test` / `production`                              |
 | `LOG_LEVEL`           | no       | `info`                     | `fatal` / `error` / `warn` / `info` / `debug` / `trace` / `silent` |
 
@@ -200,6 +202,10 @@ Never drop/recreate production tables to work around this.
 - `POST /api/v1/auth/email/request-code` — JWT required, 60s resend cooldown
 - `POST /api/v1/auth/email/verify` — JWT required, body `{ "code": "123456" }`
 - `/api/v1/monitors/*`, `/api/v1/groups/*` — JWT **and** a verified email
+- `GET /api/v1/monitors/:id/certificate` — latest TLS snapshot (including
+  `daysRemaining` and `expiringSoon`), `null` until the first check runs
+- `PUT /api/v1/monitors/:id` with `{ "certificateCheckEnabled": false }` — opt
+  a monitor out of certificate checks
 
 With `NODE_ENV=development`, verification codes are logged by `wrangler dev`
 instead of being sent via Resend. Existing accounts were backfilled as verified
@@ -212,6 +218,7 @@ src/
   worker.ts             Cloudflare Worker entry point (fetch + scheduled)
   app.ts                Hono app (middleware + routes)
   cron.ts               scheduled handler: due monitors -> runMonitorCheck
+  certificateCron.ts    hourly handler: due HTTPS monitors -> cert service
   config.ts             env/bindings validation (zod)
   lib/runMonitorCheck.ts  shared check flow (fetch -> insert -> reschedule)
   lib/email.ts          single outbound email client (Resend / dev logging)
@@ -223,8 +230,12 @@ src/
   middleware/verifiedEmail.ts  403 gate for monitors/groups
   modules/
     users/schema.ts     users + email_verification_code tables
-    monitors/schema.ts  monitors table
+    monitors/schema.ts  monitors table (+ certificate scheduling columns)
+    certificates/schema.ts  latest certificate snapshot per monitor
+    certificates/validationSchema.ts  external response + API response schemas
 drizzle/                generated SQL migrations
+services/cert-check/    standalone Node + Hono TLS checker (deployed on Render)
+render.yaml             Render Blueprint for the certificate checker
 wrangler.jsonc          Worker config (entry, vars, rate limiting, compatibility)
 .dev.vars.example       local Worker secrets template
 ```
@@ -232,9 +243,45 @@ wrangler.jsonc          Worker config (entry, vars, rate limiting, compatibility
 ### Runtime
 
 `src/worker.ts` is the only entry point. Its default export handles both HTTP
-traffic (through the Hono app) and the `scheduled` cron trigger declared in
-`wrangler.jsonc` (`* * * * *`). Each tick loads the active monitors whose
+traffic (through the Hono app) and the two `scheduled` cron triggers declared in
+`wrangler.jsonc`. The per-minute tick (`* * * * *`) loads active monitors whose
 `next_check_at` has passed and runs them through `runMonitorCheck` — the same
 runner used by `POST /api/v1/monitors/:id/check`. That runner also advances
 `next_check_at` by the monitor's `interval_seconds` and sets `last_checked_at`.
+The hourly tick (`7 * * * *`) runs the certificate checks described below.
 Configuration and bindings are read from `env`/`c.env`.
+
+### TLS certificate checks
+
+Workers cannot inspect a TLS peer certificate, so certificate checks are done by
+a small stateless Node + Hono service in `services/cert-check/`, deployed on
+Render (see `render.yaml`). It accepts a hostname, performs the TLS handshake
+itself, and returns the certificate facts plus a `valid` / `invalid` / `error`
+status. The Worker is the only component that writes to Postgres:
+
+- Only active, `certificateCheckEnabled` monitors with an `https://` URL are
+  checked, at most once a day (`next_certificate_check_at`). The hourly cron
+  processes up to 10 due monitors per tick.
+- `certificate_checks` stores one **latest snapshot** per monitor (upserted by
+  `monitor_id`). `daysRemaining` and `expiringSoon` (≤ 30 days) are computed in
+  `GET /:id/certificate`, not stored.
+- A failed TLS verification is a real result (`invalid` / `error`) and is saved.
+  A failed _call to the service_ is not: the monitor is retried in 15 minutes,
+  so a cold Render instance never overwrites a good snapshot with a transport
+  error. Requests allow 90 seconds because a Free Render instance takes about a
+  minute to wake after 15 minutes idle.
+- Email alerts are intentionally **not** sent yet; clients can act on
+  `expiringSoon`. Adding notification preferences and dedupe is a separate
+  feature.
+
+To enable it: create the Render service from `render.yaml`, set its
+`CERT_CHECK_SECRET`, then set the Worker secrets:
+
+```bash
+wrangler secret put CERT_CHECK_URL    # e.g. https://cert-check-service.onrender.com
+wrangler secret put CERT_CHECK_SECRET # same value as the Render secret
+```
+
+Apply the generated migration with `pnpm db:migrate` (and `pnpm db:migrate:prod`)
+before deploying. Details of the service's API and local setup are in
+`services/cert-check/README.md`.

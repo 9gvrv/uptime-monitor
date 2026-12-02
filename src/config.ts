@@ -23,6 +23,10 @@ export type Bindings = {
   // Optional tag for scheduled checks. ScheduledController has no `colo`,
   // so set this var if you want cron-created health checks to carry a region.
   REGION?: string;
+  // Stateless TLS certificate checker (separate Node service on Render).
+  // Both must be set for the certificate cron to do any work.
+  CERT_CHECK_URL?: string;
+  CERT_CHECK_SECRET?: string;
   DEV_RATE_LIMITER: RateLimit;
   AUTH_RATE_LIMITER: RateLimit;
   OTP_SEND_RATE_LIMITER: RateLimit;
@@ -47,6 +51,10 @@ const configSchema = z.object({
   gmail_refresh_token: z.string().min(1).optional(),
   email_from: z.string().min(1).optional(),
   otp_secret: z.string().min(1).optional(),
+  // Optional so local development and tests work without the external service.
+  // The certificate cron logs a warning and skips when either is missing.
+  cert_check_url: z.string().url().optional(),
+  cert_check_secret: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -71,6 +79,8 @@ export function parseConfig(env: Bindings): Config {
     gmail_refresh_token: env.GMAIL_REFRESH_TOKEN,
     email_from: env.EMAIL_FROM,
     otp_secret: env.OTP_SECRET,
+    cert_check_url: env.CERT_CHECK_URL,
+    cert_check_secret: env.CERT_CHECK_SECRET,
   });
 
   if (!parsed.success) {

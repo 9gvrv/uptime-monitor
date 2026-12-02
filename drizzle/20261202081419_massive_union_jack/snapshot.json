@@ -1,0 +1,432 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "da6b075d-fb03-45af-a0fa-9b528a503696",
+  "prevIds": [
+    "9252adf9-2af6-4935-9b86-0bc3f907a2bf"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "certificate_status"
+      ],
+      "writes": [
+        "s|enum|public.certificate_status",
+        "n|enum|public.certificate_status",
+        "e|enum|public.certificate_status",
+        "n|type|public.certificate_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "certificate_checks"
+      ],
+      "writes": [
+        "s|tbl|public.certificate_checks",
+        "n|tbl|public.certificate_checks",
+        "e|tbl|public.certificate_checks",
+        "n|rel|public.certificate_checks",
+        "n|type|public.certificate_checks",
+        "n|rel|public.certificate_checks_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.certificate_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "monitors",
+        "certificate_check_enabled"
+      ],
+      "writes": [
+        "s|col|public.monitors.certificate_check_enabled",
+        "n|col|public.monitors.certificate_check_enabled",
+        "e|col|public.monitors.certificate_check_enabled"
+      ],
+      "reads": [
+        "n|tbl|public.monitors",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "monitors",
+        "next_certificate_check_at"
+      ],
+      "writes": [
+        "s|col|public.monitors.next_certificate_check_at",
+        "n|col|public.monitors.next_certificate_check_at",
+        "e|col|public.monitors.next_certificate_check_at"
+      ],
+      "reads": [
+        "n|tbl|public.monitors",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "monitors",
+        "ix_monitors_next_certificate_check_at"
+      ],
+      "writes": [
+        "s|idx|public.ix_monitors_next_certificate_check_at",
+        "n|idx|public.ix_monitors_next_certificate_check_at",
+        "e|idx|public.ix_monitors_next_certificate_check_at",
+        "n|rel|public.ix_monitors_next_certificate_check_at"
+      ],
+      "reads": [
+        "n|tbl|public.monitors",
+        "n|sch|public",
+        "n|col|public.monitors.next_certificate_check_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "certificate_checks"
+      ],
+      "writes": [
+        "s|fk|public.certificate_checks.certificate_checks_monitor_id_monitors_id_fkey",
+        "n|fk|public.certificate_checks.certificate_checks_monitor_id_monitors_id_fkey",
+        "e|fk|public.certificate_checks.certificate_checks_monitor_id_monitors_id_fkey",
+        "n|con|public.certificate_checks.certificate_checks_monitor_id_monitors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.certificate_checks",
+        "n|sch|public",
+        "n|tbl|public.monitors",
+        "n|sch|public",
+        "n|col|public.certificate_checks.monitor_id",
+        "n|col|public.monitors.id",
+        "e|uniqueness|public.monitors.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "certificate_checks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "certificate_status",
+        "values": [
+          "valid",
+          "invalid",
+          "error"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "monitor_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "status",
+        "type": "certificate_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "issuer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "serial_number",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "fingerprint_sha256",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "valid_from",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "valid_to",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "protocol",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "error_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "checked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitors",
+        "name": "certificate_check_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitors",
+        "name": "next_certificate_check_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitors",
+        "name": "ix_monitors_next_certificate_check_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "next_certificate_check_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "certificate_checks_monitor_id_monitors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "monitor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "monitors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificate_checks",
+        "name": "certificate_checks_pkey",
+        "columns": [
+          "monitor_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

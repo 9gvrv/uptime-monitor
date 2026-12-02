@@ -1,4 +1,8 @@
 import createApp from "./app.js";
+import {
+  CERTIFICATE_CHECK_CRON,
+  runScheduledCertificateChecks,
+} from "./certificateCron.js";
 import type { Bindings } from "./config.js";
 import { runScheduledChecks } from "./cron.js";
 import { logger } from "./lib/logger.js";
@@ -21,14 +25,21 @@ export default {
     app.fetch(request, env, ctx),
 
   async scheduled(
-    _controller: ScheduledController,
+    controller: ScheduledController,
     env: Bindings,
     ctx: ExecutionContext,
   ) {
     // ScheduledController only exposes cron/scheduledTime/noRetry — there is
     // no `colo`. Pass an optional REGION var through if you want to tag rows.
+    // The two cron expressions in wrangler.jsonc dispatch to separate runners
+    // so the certificate calls never eat the health-check subrequest budget.
+    const run =
+      controller.cron === CERTIFICATE_CHECK_CRON
+        ? runScheduledCertificateChecks(env)
+        : runScheduledChecks(env, env.REGION);
+
     ctx.waitUntil(
-      runScheduledChecks(env, env.REGION).catch((error) => {
+      run.catch((error) => {
         logger.fatal(error, "Scheduled check run failed");
       }),
     );

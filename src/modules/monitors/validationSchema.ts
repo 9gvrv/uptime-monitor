@@ -35,6 +35,7 @@ export const registerMonitorSchema = z.object({
 // caller cannot change userId, id, groupId or timestamps through this route.
 export const updateMonitorSchema = registerMonitorSchema.partial().extend({
   isActive: z.boolean().optional(),
+  certificateCheckEnabled: z.boolean().optional(),
 });
 
 // Response schema for a monitor. Kept separate from the input schema so the

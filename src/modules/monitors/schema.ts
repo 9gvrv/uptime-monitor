@@ -47,6 +47,20 @@ export const monitors = pgTable(
       .notNull(),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
 
+    // TLS certificate monitoring is opt-out. The separate cron only inspects
+    // https:// monitors, but owners can turn it off per monitor via PUT.
+    certificateCheckEnabled: boolean("certificate_check_enabled")
+      .default(true)
+      .notNull(),
+
+    // Due/claim state for the certificate cron, mirroring nextCheckAt. The
+    // runner pushes this out by a day after each successful check.
+    nextCertificateCheckAt: timestamp("next_certificate_check_at", {
+      withTimezone: true,
+    })
+      .default(sql`now()`)
+      .notNull(),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -60,6 +74,10 @@ export const monitors = pgTable(
     index("ix_monitors_group_id").on(table.groupId),
     // The cron query filters on next_check_at <= now() and orders by it.
     index("ix_monitors_next_check_at").on(table.nextCheckAt),
+    // Same pattern for the hourly certificate cron.
+    index("ix_monitors_next_certificate_check_at").on(
+      table.nextCertificateCheckAt,
+    ),
     // Enforce one monitor per URL per user at the database level. The
     // SELECT-then-INSERT check in the POST route is only a friendly pre-check;
     // this constraint is what actually prevents duplicates under concurrency.
