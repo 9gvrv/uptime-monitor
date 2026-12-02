@@ -45,8 +45,9 @@ export async function runScheduledChecks(
 
   for (const monitor of dueMonitors) {
     try {
-      // Conditional update = atomic claim. The WHERE clause is the same
-      // "due" predicate as the SELECT, so only one tick can win the row.
+      // Conditional update = atomic claim. The WHERE clause repeats the
+      // SELECT's predicate (active + due), so only one tick can win the row
+      // and a monitor deactivated since the SELECT is not checked.
       const [claimed] = await withRetry(() =>
         db
           .update(monitors)
@@ -54,6 +55,7 @@ export async function runScheduledChecks(
           .where(
             and(
               eq(monitors.id, monitor.id),
+              eq(monitors.isActive, true),
               lte(monitors.nextCheckAt, sql`now()`),
             ),
           )
