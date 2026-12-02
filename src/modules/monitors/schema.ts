@@ -39,6 +39,11 @@ export const monitors = pgTable(
     intervalSeconds: integer("interval_seconds").default(300).notNull(),
     timeoutMs: integer("timeout_ms").default(5000).notNull(),
 
+    // Incident alerts. Defaults keep every existing monitor opted in with a
+    // five-minute sustained-failure threshold; v1 has no API to change them.
+    alertsEnabled: boolean("alerts_enabled").default(true).notNull(),
+    alertAfterSeconds: integer("alert_after_seconds").default(300).notNull(),
+
     // Scheduling state used by the cron handler. New monitors are due right
     // away; after every check the runner pushes nextCheckAt out by one
     // interval and records when the check actually happened.
@@ -82,6 +87,52 @@ export const monitors = pgTable(
     // SELECT-then-INSERT check in the POST route is only a friendly pre-check;
     // this constraint is what actually prevents duplicates under concurrency.
     uniqueIndex("uq_monitors_user_id_url").on(table.userId, table.url),
+  ],
+);
+
+/**
+ * One incident = one continuous failing period for a monitor. `resolvedAt`
+ * marks the end (status is implicit); the alert flags are the email
+ * idempotency keys, guarded by conditional UPDATEs so overlapping checks can
+ * never send the same notification twice.
+ */
+export const incidents = pgTable(
+  "incidents",
+  {
+    id: serial("id").primaryKey(),
+
+    monitorId: integer("monitor_id")
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
+
+    failureCount: integer("failure_count").default(0).notNull(),
+    alertedAt: timestamp("alerted_at", { withTimezone: true }),
+    recoveryNotifiedAt: timestamp("recovery_notified_at", {
+      withTimezone: true,
+    }),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("ix_incidents_monitor_id").on(
+      table.monitorId,
+      table.startedAt.desc(),
+    ),
+    // At most one unresolved incident per monitor, enforced by the database
+    // so two concurrent "first down" checks cannot open two incidents.
+    uniqueIndex("ux_incidents_open_per_monitor")
+      .on(table.monitorId)
+      .where(sql`${table.resolvedAt} is null`),
   ],
 );
 

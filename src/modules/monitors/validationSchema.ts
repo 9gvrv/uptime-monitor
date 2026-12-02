@@ -48,6 +48,8 @@ export const ReturnMonitor = z.object({
   groupId: z.number().positive().nullable(),
   intervalSeconds: intervalSecondsSchema,
   timeoutMs: timeoutMsSchema,
+  alertsEnabled: z.boolean(),
+  alertAfterSeconds: z.number().int().positive(),
   nextCheckAt: z.date(),
   lastCheckedAt: z.date().nullable(),
   createdAt: z.date(),

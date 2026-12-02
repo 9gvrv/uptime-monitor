@@ -65,7 +65,7 @@ export async function runScheduledChecks(
       // Another tick (or a manual check) already advanced this monitor.
       if (!claimed) continue;
 
-      await runMonitorCheck(monitor, { db, region });
+      await runMonitorCheck(monitor, { db, region, env });
       logger.info({ monitorId: monitor.id }, "Scheduled check completed");
     } catch (error) {
       // A single failed monitor must not stop the rest of the batch. The

@@ -403,7 +403,7 @@ router.post(
 
     // Fetch, persist and reschedule all happen in the shared runner, which
     // the cron handler uses as well.
-    const healthCheck = await runMonitorCheck(monitor, { db });
+    const healthCheck = await runMonitorCheck(monitor, { db, env: c.env });
 
     return c.json(
       new ApiResponse({
