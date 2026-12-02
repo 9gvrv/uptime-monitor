@@ -8,16 +8,20 @@ HTTPS. Deployed on Render's free plan.
 
 ```bash
 cd services/cert-check
-npm install
-CERT_CHECK_SECRET=local-dev-secret npm run dev
+pnpm install --frozen-lockfile
+CERT_CHECK_SECRET=local-dev-secret pnpm dev
 ```
+
+The service has its own `pnpm-workspace.yaml` and `pnpm-lock.yaml` so Render can
+install it independently of the Worker project at the repository root. `npm`
+works too, but pnpm with the committed lockfile is what Render uses.
 
 Other useful commands:
 
 ```bash
-npm test              # node:test, no network calls
-npm run build         # tsc -> dist/
-CERT_CHECK_SECRET=local-dev-secret npm start
+pnpm test             # node:test, no network calls
+pnpm build            # tsc -> dist/
+CERT_CHECK_SECRET=local-dev-secret pnpm start
 ```
 
 `CERT_CHECK_SECRET` is required. The process refuses to start when it is unset

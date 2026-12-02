@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     rootDir: services/cert-check
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    startCommand: pnpm start
     healthCheckPath: /health
     envVars:
       - key: CERT_CHECK_SECRET

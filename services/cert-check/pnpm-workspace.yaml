@@ -1,0 +1,10 @@
+# Keep this service's dependency graph separate from the root Worker project.
+# Render auto-detects pnpm from the repository root and runs
+# `pnpm install --frozen-lockfile` from this directory, so it needs its own
+# workspace root and lockfile here.
+packages:
+  - "."
+
+# tsx depends on esbuild, whose postinstall must be allowed to run.
+allowBuilds:
+  esbuild: true

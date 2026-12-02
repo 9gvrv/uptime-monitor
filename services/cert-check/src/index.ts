@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { checkCertificate } from "./tlsCheck.ts";
@@ -130,6 +131,6 @@ if (!secret) {
 }
 
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
-serve({ fetch: createApp(secret).fetch, port }, (info) => {
+serve({ fetch: createApp(secret).fetch, port }, (info: AddressInfo) => {
   console.log(`[cert-check] listening on 0.0.0.0:${info.port}`);
 });
