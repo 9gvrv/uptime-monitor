@@ -45,6 +45,22 @@ the `vars` block of `wrangler.jsonc`.
 `pnpm db:migrate` applies migrations with `drizzle-kit` and loads `.dev.vars`
 by default, so there is only one local environment file to maintain.
 
+### Email verification in development
+
+The default `EMAIL_TRANSPORT=log` (also the default for tests) never sends mail.
+For a local verification flow:
+
+1. Run `pnpm dev` in one terminal to start `wrangler dev`.
+2. Run `cd web && bun run dev` in another terminal.
+3. Sign up in the web app. The Worker terminal prints one `[dev-email]` line
+   containing the six-digit code.
+4. Enter that code on `/verify-email`; it expires after 10 minutes and works
+   once.
+
+To send real email locally, uncomment `EMAIL_TRANSPORT=gmail` in `.dev.vars`
+and provide valid Gmail OAuth credentials and `EMAIL_FROM`. Production defaults
+to Gmail and rejects the log transport.
+
 ## Deploying to Cloudflare Workers
 
 `wrangler.jsonc` is already configured (`main: src/worker.ts`,
@@ -102,23 +118,22 @@ observability and can be streamed with `pnpm wrangler tail`.
 
 ## Environment variables
 
-| Variable              | Required | Default                    | Description                                                        |
-| --------------------- | -------- | -------------------------- | ------------------------------------------------------------------ |
-| Variable              | Required | Default                    | Description                                                        |
-| --------------------  | -------- | -------------------------- | ------------------------------------------------------------------ |
-| `APP_NAME`            | yes      | —                          | App name returned by the API                                       |
-| `APP_VERSION`         | yes      | —                          | App version returned by the API                                    |
-| `DATABASE_URL`        | yes      | —                          | PostgreSQL connection string                                       |
-| `JWT_SECRET`          | yes      | —                          | HMAC secret used to sign JWTs                                      |
-| `GMAIL_CLIENT_ID`     | prod     | —                          | OAuth2 client ID for the Gmail API                                 |
-| `GMAIL_CLIENT_SECRET` | prod     | —                          | OAuth2 client secret for the Gmail API                             |
-| `GMAIL_REFRESH_TOKEN` | prod     | —                          | Long-lived OAuth2 refresh token (`gmail.send`)                     |
-| `EMAIL_FROM`          | prod     | —                          | Gmail sender address used by `sendEmail()`                         |
-| `OTP_SECRET`          | no       | derived from `JWT_SECRET`  | Optional HMAC key override for verification codes                  |
-| `CERT_CHECK_URL`      | no       | —                          | Base URL of the external certificate checker (e.g. `https://…/`)   |
-| `CERT_CHECK_SECRET`   | no       | —                          | Shared secret sent to the certificate checker                      |
-| `NODE_ENV`            | no       | `development`              | `development` / `test` / `production`                              |
-| `LOG_LEVEL`           | no       | `info`                     | `fatal` / `error` / `warn` / `info` / `debug` / `trace` / `silent` |
+| Variable              | Required | Default                      | Description                                                        |
+| --------------------- | -------- | ---------------------------- | ------------------------------------------------------------------ |
+| `APP_NAME`            | yes      | —                            | App name returned by the API                                       |
+| `APP_VERSION`         | yes      | —                            | App version returned by the API                                    |
+| `DATABASE_URL`        | yes      | —                            | PostgreSQL connection string                                       |
+| `JWT_SECRET`          | yes      | —                            | HMAC secret used to sign JWTs                                      |
+| `GMAIL_CLIENT_ID`     | prod     | —                            | OAuth2 client ID for the Gmail API                                 |
+| `GMAIL_CLIENT_SECRET` | prod     | —                            | OAuth2 client secret for the Gmail API                             |
+| `GMAIL_REFRESH_TOKEN` | prod     | —                            | Long-lived OAuth2 refresh token (`gmail.send`)                     |
+| `EMAIL_FROM`          | prod     | —                            | Gmail sender address used by `sendEmail()`                         |
+| `EMAIL_TRANSPORT`     | no       | `log` dev/test, `gmail` prod | `log` prints the OTP line; `gmail` sends through Gmail API         |
+| `OTP_SECRET`          | no       | derived from `JWT_SECRET`    | Optional HMAC key override for verification codes                  |
+| `CERT_CHECK_URL`      | no       | —                            | Base URL of the external certificate checker (e.g. `https://…/`)   |
+| `CERT_CHECK_SECRET`   | no       | —                            | Shared secret sent to the certificate checker                      |
+| `NODE_ENV`            | no       | `development`                | `development` / `test` / `production`                              |
+| `LOG_LEVEL`           | no       | `info`                       | `fatal` / `error` / `warn` / `info` / `debug` / `trace` / `silent` |
 
 - Locally these come from `.dev.vars` (secrets) and `wrangler.jsonc` `vars`
   (non-secrets). `wrangler dev` loads them into `c.env`.
@@ -129,9 +144,11 @@ observability and can be streamed with `pnpm wrangler tail`.
 ### Email delivery
 
 `sendEmail()` in `src/lib/email.ts` is the single outbound client: OTP codes now,
-incident notifications later. It talks to the Gmail API over HTTPS (SMTP is not
-available in Workers). With `NODE_ENV=development` or `test`, nothing is sent —
-the message, including the plain OTP, is logged to the console.
+incident notifications later. Gmail delivery uses the Gmail API over HTTPS (SMTP
+is not available in Workers). The default `log` transport is used in development
+and tests; it prints one `[dev-email] to=... code=......` line and never logs the
+message body. Production defaults to Gmail and rejects `EMAIL_TRANSPORT=log`.
+Set `EMAIL_TRANSPORT=gmail` in `.dev.vars` to opt into real local delivery.
 
 For Gmail setup: create a Google Cloud project, enable the Gmail API, configure
 an External OAuth consent screen with your address as a Test user, create a
@@ -207,9 +224,10 @@ Never drop/recreate production tables to work around this.
 - `PUT /api/v1/monitors/:id` with `{ "certificateCheckEnabled": false }` — opt
   a monitor out of certificate checks
 
-With `NODE_ENV=development`, verification codes are logged by `wrangler dev`
-instead of being sent via Resend. Existing accounts were backfilled as verified
-by the email-verification migration, so they keep working after enforcement.
+With the default `EMAIL_TRANSPORT=log`, verification codes are printed by
+`wrangler dev` instead of being sent through Gmail. Existing accounts were
+backfilled as verified by the email-verification migration, so they keep working
+after enforcement.
 
 ## Project structure
 
@@ -221,7 +239,7 @@ src/
   certificateCron.ts    hourly handler: due HTTPS monitors -> cert service
   config.ts             env/bindings validation (zod)
   lib/runMonitorCheck.ts  shared check flow (fetch -> insert -> reschedule)
-  lib/email.ts          single outbound email client (Resend / dev logging)
+  lib/email.ts          single outbound email client (Gmail API / dev logging)
   lib/emailVerification.ts  OTP generation, HMAC hashing and verification
   lib/logger.ts         Worker-compatible JSON logger
   db/connection.ts      lazily-cached Drizzle client (Neon HTTP)

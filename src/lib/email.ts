@@ -147,28 +147,22 @@ function encodeRawMessage(message: EmailMessage, from: string): string {
 
 /**
  * The one outbound email client for the app — verification codes today,
- * incident notifications later.
- *
- * Outside production nothing is sent: the whole message is logged, including
- * the plain OTP in `text`, so the flow can be exercised locally with
- * `wrangler dev` (or in tests) without Gmail credentials.
+ * incident notifications later. Development defaults to one safe, greppable
+ * code line; Gmail delivery is an explicit transport in every environment.
  */
 export async function sendEmail(
   env: Bindings,
   message: EmailMessage,
+  options: { developmentCode?: string } = {},
 ): Promise<void> {
   const config = getConfig(env);
 
-  if (config.node_env !== "production") {
-    logger.info(
-      {
-        to: message.to,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-      },
-      "email (not sent: non-production environment)",
-    );
+  if (config.email_transport === "log") {
+    const code = options.developmentCode?.match(/^\d{6}$/)
+      ? options.developmentCode
+      : "none";
+    const recipient = message.to.replace(/[\r\n]/g, "");
+    console.info(`[dev-email] to=${recipient} code=${code}`);
     return;
   }
 
