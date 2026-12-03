@@ -58,7 +58,7 @@ export async function request<T>(
     throw new ApiError(
       timedOut
         ? "The request timed out. Please try again."
-        : "Could not reach the check service. It may be unavailable or blocked by CORS.",
+        : "Could not reach the API service. It may be unavailable.",
       [],
       0,
     );

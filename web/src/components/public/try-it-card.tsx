@@ -201,6 +201,12 @@ export function TryItCard() {
         setRequestError(
           "That address could not be checked. Use a public http or https URL.",
         );
+      } else if (error instanceof ApiError && error.statusCode === 0) {
+        setRequestError(
+          error.message.includes("timed out")
+            ? error.message
+            : "Could not reach the check service. Check your connection or CORS settings.",
+        );
       } else if (error instanceof ApiError) {
         setRequestError(error.message);
       } else {
