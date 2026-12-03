@@ -102,14 +102,15 @@ function affectedRows(result: ExecuteResult): number {
  * refreshes existing stats and the delete only touches rows before the cutoff.
  */
 export async function runRetentionJob(env: Bindings): Promise<void> {
-  const retentionDays = getConfig(env).health_check_retention_days;
+  const { health_check_retention_days: retentionDays, database_url } =
+    getConfig(env);
   const now = new Date();
   const cutoff = retentionCutoff(now, retentionDays);
   // Today is never complete, so its checks stay raw even at the boundary.
   const todayStart = utcDayStart(now);
   const cutoffDay = cutoff.toISOString();
 
-  const db = getDb(getConfig(env).database_url);
+  const db = getDb(database_url);
 
   // Step 1: roll up BEFORE deleting anything. If this fails, no raw row may
   // be removed — otherwise its statistics would be lost permanently.
