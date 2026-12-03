@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CertificateSpotlight } from "@/components/public/certificate-spotlight";
+
 import { Faq } from "@/components/public/faq";
 import { FinalCta } from "@/components/public/final-cta";
 import { Features } from "@/components/public/features";
@@ -44,7 +44,7 @@ export default function LandingPage() {
       </div>
       <HowItWorks />
       <Features />
-      <CertificateSpotlight />
+
       <Faq />
       <FinalCta />
     </>
