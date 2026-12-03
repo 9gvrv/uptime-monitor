@@ -6,6 +6,7 @@ import {
 import type { Bindings } from "./config.js";
 import { runScheduledChecks } from "./cron.js";
 import { logger } from "./lib/logger.js";
+import { RETENTION_CRON, runRetentionJob } from "./retentionCron.js";
 
 /**
  * Cloudflare Worker entry point.
@@ -31,12 +32,17 @@ export default {
   ) {
     // ScheduledController only exposes cron/scheduledTime/noRetry — there is
     // no `colo`. Pass an optional REGION var through if you want to tag rows.
-    // The two cron expressions in wrangler.jsonc dispatch to separate runners
-    // so the certificate calls never eat the health-check subrequest budget.
-    const run =
-      controller.cron === CERTIFICATE_CHECK_CRON
-        ? runScheduledCertificateChecks(env)
-        : runScheduledChecks(env, env.REGION);
+    // Each cron expression in wrangler.jsonc dispatches to its own runner so
+    // the TLS calls never eat the health-check subrequest budget and the
+    // daily rollup never competes with either of them.
+    let run: Promise<void>;
+    if (controller.cron === CERTIFICATE_CHECK_CRON) {
+      run = runScheduledCertificateChecks(env);
+    } else if (controller.cron === RETENTION_CRON) {
+      run = runRetentionJob(env);
+    } else {
+      run = runScheduledChecks(env, env.REGION);
+    }
 
     ctx.waitUntil(
       run.catch((error) => {
