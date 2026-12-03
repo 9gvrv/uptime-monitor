@@ -1,5 +1,6 @@
 import { Features } from "@/components/public/features";
 import { HowItWorks } from "@/components/public/how-it-works";
+import { ProductPreview } from "@/components/public/product-preview";
 import { TryItCard } from "@/components/public/try-it-card";
 
 export default function LandingPage() {
@@ -28,6 +29,7 @@ export default function LandingPage() {
       </section>
       <HowItWorks />
       <Features />
+      <ProductPreview />
     </>
   );
 }
