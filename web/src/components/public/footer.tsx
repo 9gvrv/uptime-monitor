@@ -36,7 +36,7 @@ export function PublicFooter() {
           </nav>
         </div>
         <p className="border-t border-border pt-4 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} {siteConfig.name}
+          © {siteConfig.name}
         </p>
       </div>
     </footer>
