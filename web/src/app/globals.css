@@ -40,6 +40,7 @@
     --color-status-up: var(--status-up);
     --color-status-down: var(--status-down);
     --color-status-paused: var(--status-paused);
+    --color-status-pending: var(--status-pending);
     --font-sans: var(--font-geist-sans);
     --font-mono: var(--font-geist-mono);
     --font-heading: var(--font-geist-sans);
@@ -89,6 +90,7 @@
     --status-up: oklch(0.52095 0.15642 136.51deg);
     --status-down: oklch(0.55377 0.20583 27.27deg);
     --status-paused: oklch(0.54765 0.14403 48.69deg);
+    --status-pending: var(--muted-foreground);
     --radius: 0.5rem;
 }
 
@@ -129,6 +131,7 @@
     --status-up: oklch(0.71301 0.19425 130.8deg);
     --status-down: oklch(0.63683 0.20785 25.33deg);
     --status-paused: oklch(0.76859 0.16466 70.08deg);
+    --status-pending: var(--muted-foreground);
 }
 
 @layer base {

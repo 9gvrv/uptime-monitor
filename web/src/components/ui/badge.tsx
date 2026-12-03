@@ -22,6 +22,10 @@ const badgeVariants = cva(
         "status-down": "border-status-down/30 bg-status-down/10 text-status-down",
         "status-paused":
           "border-status-paused/30 bg-status-paused/10 text-status-paused",
+        "status-degraded":
+          "border-status-paused/30 bg-status-paused/10 text-status-paused",
+        "status-pending":
+          "border-status-pending/30 bg-status-pending/10 text-status-pending",
       },
     },
     defaultVariants: {
