@@ -202,7 +202,7 @@ function ResultSkeleton() {
           </div>
         ))}
       </div>
-      <Skeleton className="h-16 rounded-xl" />
+
     </div>
   );
 }
