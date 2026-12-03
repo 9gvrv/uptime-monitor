@@ -23,6 +23,9 @@ export type Bindings = {
   // Optional tag for scheduled checks. ScheduledController has no `colo`,
   // so set this var if you want cron-created health checks to carry a region.
   REGION?: string;
+  // How many complete UTC days of raw health checks to keep. Strings because
+  // Workers vars are strings; coerced, bounded and defaulted in configSchema.
+  HEALTH_CHECK_RETENTION_DAYS?: string;
   // Stateless TLS certificate checker (separate Node service on Render).
   // Both must be set for the certificate cron to do any work.
   CERT_CHECK_URL?: string;
@@ -51,6 +54,14 @@ const configSchema = z.object({
   gmail_refresh_token: z.string().min(1).optional(),
   email_from: z.string().min(1).optional(),
   otp_secret: z.string().min(1).optional(),
+  // Whole days only: a minimum of 7 keeps enough raw history for meaningful
+  // daily rollups, and 365 bounds the retention scan on the free tier.
+  health_check_retention_days: z.coerce
+    .number()
+    .int()
+    .min(7)
+    .max(365)
+    .default(30),
   // Optional so local development and tests work without the external service.
   // The certificate cron logs a warning and skips when either is missing.
   cert_check_url: z.string().url().optional(),
@@ -79,6 +90,7 @@ export function parseConfig(env: Bindings): Config {
     gmail_refresh_token: env.GMAIL_REFRESH_TOKEN,
     email_from: env.EMAIL_FROM,
     otp_secret: env.OTP_SECRET,
+    health_check_retention_days: env.HEALTH_CHECK_RETENTION_DAYS,
     cert_check_url: env.CERT_CHECK_URL,
     cert_check_secret: env.CERT_CHECK_SECRET,
   });

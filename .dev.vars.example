@@ -32,6 +32,10 @@ EMAIL_FROM=you@gmail.com
 NODE_ENV=development
 LOG_LEVEL=info
 
+# Raw health checks are rolled up into daily stats and then kept for this many
+# complete UTC days. Must be a whole number between 7 and 365 (default: 30).
+HEALTH_CHECK_RETENTION_DAYS=30
+
 # External TLS certificate checker (services/cert-check), deployed on Render.
 # Both must be set for the hourly certificate cron to do any work.
 CERT_CHECK_URL=http://localhost:3000
