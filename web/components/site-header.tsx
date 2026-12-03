@@ -18,7 +18,8 @@ export function SiteHeader() {
             Sign in
           </Link>
           <Link href="/signup" className="btn btn-primary">
-            Create account
+            <span className="btn-label-long">Create account</span>
+            <span className="btn-label-short">Sign up</span>
           </Link>
         </nav>
       </div>

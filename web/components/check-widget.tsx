@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ApiError, checkUrl, type CheckResult } from "@/lib/api";
 import { CheckResultView } from "@/components/check-result";
 
@@ -14,6 +14,7 @@ export function CheckWidget() {
   const [result, setResult] = useState<CheckResult | null>(null);
   const [error, setError] = useState<WidgetError | null>(null);
   const [pending, setPending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,7 +26,11 @@ export function CheckWidget() {
       parsed = new URL(input);
     } catch {
       setResult(null);
-      setError({ message: "Enter a full URL, starting with https://.", isInput: true });
+      setError({
+        message: "Enter a full URL, starting with https://.",
+        isInput: true,
+      });
+      inputRef.current?.focus();
       return;
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -34,6 +39,7 @@ export function CheckWidget() {
         message: "Only http and https URLs can be checked.",
         isInput: true,
       });
+      inputRef.current?.focus();
       return;
     }
 
@@ -77,6 +83,7 @@ export function CheckWidget() {
         <div className="check-input-row">
           <input
             className="field-input"
+            ref={inputRef}
             id="check-url"
             name="url"
             type="url"
