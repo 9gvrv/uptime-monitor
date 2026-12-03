@@ -6,6 +6,8 @@
  * Zod validation issues into field-level messages for forms.
  */
 
+import type { CreateMonitorInput, Monitor, MonitorSummary } from "@/lib/types";
+
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8787/api/v1"
 ).replace(/\/+$/, "");
@@ -136,6 +138,32 @@ export function fetchCurrentUser(token: string): Promise<CurrentUser> {
   return request<CurrentUser>("/auth/me", { token });
 }
 
+export function listMonitors(token: string): Promise<Monitor[]> {
+  return request<Monitor[]>("/monitors", { token });
+}
+
+export function createMonitor(
+  token: string,
+  input: CreateMonitorInput,
+): Promise<Monitor> {
+  return request<Monitor>("/monitors", { method: "POST", body: input, token });
+}
+
+export function getMonitorSummary(
+  token: string,
+  id: number,
+): Promise<MonitorSummary> {
+  return request<MonitorSummary>(`/monitors/${id}/summary`, { token });
+}
+
+export function isUnauthorized(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 401;
+}
+
+export function isEmailUnverified(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 403;
+}
+
 export interface ParsedFieldErrors {
   fields: Record<string, string>;
   general: string[];
@@ -189,4 +217,28 @@ export function parseFieldErrors(errors: unknown[]): ParsedFieldErrors {
   const result: ParsedFieldErrors = { fields: {}, general: [] };
   for (const error of errors) addIssue(error, result, 0);
   return result;
+}
+
+/**
+ * POST /monitors puts its Zod issues in `message` instead of `errors`.
+ * Read both places so the form can still mark the offending fields.
+ */
+export function parseApiError(error: ApiError): ParsedFieldErrors {
+  const parsed = parseFieldErrors(error.errors);
+  const message = error.message.trim();
+  if (message.startsWith("[")) {
+    try {
+      const issues: unknown = JSON.parse(message);
+      if (Array.isArray(issues)) {
+        const fromMessage = parseFieldErrors(issues);
+        for (const [field, text] of Object.entries(fromMessage.fields)) {
+          parsed.fields[field] ??= text;
+        }
+        parsed.general.push(...fromMessage.general);
+      }
+    } catch {
+      // Keep the plain server message when it is not JSON.
+    }
+  }
+  return parsed;
 }
