@@ -6,15 +6,35 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const themeOptions = ["dark", "light", "system"] as const;
+const themeOptions = ["light", "dark", "system"] as const;
+
+export function ThemeMenuItems() {
+  const { setTheme, theme } = useTheme();
+
+  return (
+    <DropdownMenuRadioGroup
+      onValueChange={setTheme}
+      value={theme ?? "system"}
+    >
+      {themeOptions.map((option) => (
+        <DropdownMenuRadioItem
+          className="capitalize"
+          key={option}
+          value={option}
+        >
+          {option}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
 
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -23,11 +43,7 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        {themeOptions.map((option) => (
-          <DropdownMenuItem key={option} onClick={() => setTheme(option)}>
-            <span className="capitalize">{option}</span>
-          </DropdownMenuItem>
-        ))}
+        <ThemeMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   );
