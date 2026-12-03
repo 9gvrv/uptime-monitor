@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -18,8 +19,11 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
-import { ApiError } from "@/lib/api/request";
+import { ApiError, parseRetryAfterSeconds } from "@/lib/api/request";
+import { safeInternalPath } from "@/lib/auth/session-routing";
 import { verifyCodeSchema } from "@/lib/auth/validation";
+
+const RESEND_COOLDOWN_MS = 60_000;
 
 const routeSuccessSchema = z.object({
   success: z.literal(true),
@@ -42,6 +46,7 @@ async function postAuthAction<T>(
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  const retryAfter = parseRetryAfterSeconds(response.headers.get("Retry-After"));
   const payload: unknown = await response.json().catch(() => null);
   const success = routeSuccessSchema.safeParse(payload);
 
@@ -53,116 +58,293 @@ async function postAuthAction<T>(
 
   const failure = routeFailureSchema.safeParse(payload);
   if (failure.success) {
-    throw new ApiError(failure.data.message, failure.data.errors, response.status);
+    throw new ApiError(
+      failure.data.message,
+      failure.data.errors,
+      response.status,
+      retryAfter,
+    );
   }
-  throw new ApiError("The request could not be completed.", [], response.status);
+  throw new ApiError(
+    "The request could not be completed.",
+    [],
+    response.status,
+    retryAfter,
+  );
+}
+
+function storageKeys(userId: number) {
+  const prefix = `uptime-monitor:email-verification:${userId}`;
+  return {
+    lastRequested: `${prefix}:last-requested`,
+    blockedUntil: `${prefix}:blocked-until`,
+    failedAttempts: `${prefix}:failed-attempts`,
+  };
+}
+
+function getSavedDeadline(userId: number) {
+  try {
+    const keys = storageKeys(userId);
+    const lastRequestedAt = Number(sessionStorage.getItem(keys.lastRequested));
+    const blockedUntil = Number(sessionStorage.getItem(keys.blockedUntil));
+    const requestDeadline = Number.isFinite(lastRequestedAt)
+      ? lastRequestedAt + RESEND_COOLDOWN_MS
+      : 0;
+    return Math.max(requestDeadline, Number.isFinite(blockedUntil) ? blockedUntil : 0);
+  } catch {
+    return 0;
+  }
+}
+
+function saveRequestTimestamp(userId: number, timestamp: number) {
+  try {
+    sessionStorage.setItem(storageKeys(userId).lastRequested, String(timestamp));
+  } catch {
+    // The Worker still enforces the cooldown when browser storage is unavailable.
+  }
+}
+
+function saveBlockedUntil(userId: number, timestamp: number) {
+  try {
+    sessionStorage.setItem(storageKeys(userId).blockedUntil, String(timestamp));
+  } catch {
+    // The server remains authoritative if browser storage is unavailable.
+  }
+}
+
+function getFailedAttempts(userId: number) {
+  try {
+    const attempts = Number(sessionStorage.getItem(storageKeys(userId).failedAttempts));
+    return Number.isInteger(attempts) ? Math.max(0, Math.min(5, attempts)) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveFailedAttempts(userId: number, attempts: number) {
+  try {
+    sessionStorage.setItem(
+      storageKeys(userId).failedAttempts,
+      String(attempts),
+    );
+  } catch {
+    // The Worker remains authoritative if browser storage is unavailable.
+  }
+}
+
+function formatMaskedEmail(email: string) {
+  return email || "your email address";
 }
 
 export function VerifyEmailForm({
-  codeRequestFailed,
+  email,
+  nextPath,
+  showDevelopmentNotice,
+  userId,
 }: {
-  codeRequestFailed: boolean;
+  email: string;
+  nextPath: string | null;
+  showDevelopmentNotice: boolean;
+  userId: number;
 }) {
   const router = useRouter();
+  const autoRequestStarted = useRef(false);
+  const verifyInFlight = useRef(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
   const [formError, setFormError] = useState("");
   const [statusMessage, setStatusMessage] = useState(
-    codeRequestFailed
-      ? "We couldn't request a code automatically. Use Resend to try again."
-      : "A six-digit code was requested if your account is eligible.",
+    "Checking whether a code can be sent…",
   );
-  const [cooldown, setCooldown] = useState(codeRequestFailed ? 0 : 60);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(0);
   const [pending, setPending] = useState(false);
-  const [resendPending, setResendPending] = useState(false);
+  const [sendPending, setSendPending] = useState(true);
+  const [codeWasRequested, setCodeWasRequested] = useState(false);
+  const [automaticSendBlocked, setAutomaticSendBlocked] = useState(false);
+  const [codeExhausted, setCodeExhausted] = useState(false);
+
+  const cooldown = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+
+  const requestCode = useCallback(
+    async (automatic: boolean) => {
+      setSendPending(true);
+      setFormError("");
+      try {
+        await postAuthAction(
+          "/api/auth/request-code",
+          z.object({ requested: z.boolean() }),
+        );
+        const timestamp = Date.now();
+        setNow(timestamp);
+        saveRequestTimestamp(userId, timestamp);
+        setCooldownUntil(timestamp + RESEND_COOLDOWN_MS);
+        setCodeWasRequested(true);
+        setAutomaticSendBlocked(false);
+        setCodeExhausted(false);
+        saveFailedAttempts(userId, 0);
+        setStatusMessage(
+          "If this address can receive mail, a code is on its way.",
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 401) {
+          router.replace("/login");
+          router.refresh();
+          return;
+        }
+        if (error instanceof ApiError && error.statusCode === 429) {
+          const waitSeconds = error.retryAfterSeconds ?? 60;
+          const deadline = Date.now() + waitSeconds * 1000;
+          setNow(Date.now());
+          saveBlockedUntil(userId, deadline);
+          setCooldownUntil(deadline);
+          setStatusMessage(
+            "A code may have been requested recently. Please wait before trying again.",
+          );
+          setFormError(
+            error.retryAfterSeconds === undefined
+              ? "Too many requests. Please wait before requesting another code."
+              : `Too many requests. Try again in ${waitSeconds} seconds.`,
+          );
+        } else {
+          setStatusMessage(
+            automatic
+              ? "We couldn't request a code automatically."
+              : "We couldn't request a code.",
+          );
+          setFormError(
+            automatic
+              ? "We couldn't request a code automatically. Use Send code to try again."
+              : "We couldn't request a code. Check your connection and try again.",
+          );
+        }
+      } finally {
+        setSendPending(false);
+      }
+    },
+    [router, userId],
+  );
 
   useEffect(() => {
-    if (cooldown === 0) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (autoRequestStarted.current) return;
     const timer = window.setTimeout(() => {
-      setCooldown((current) => Math.max(0, current - 1));
-    }, 1000);
+      if (autoRequestStarted.current) return;
+      autoRequestStarted.current = true;
+
+      const deadline = getSavedDeadline(userId);
+      if (deadline > Date.now()) {
+        const failedAttempts = getFailedAttempts(userId);
+        setNow(Date.now());
+        setCooldownUntil(deadline);
+        setCodeWasRequested(true);
+        setAutomaticSendBlocked(true);
+        setCodeExhausted(failedAttempts >= 5);
+        setStatusMessage(
+          "A code was requested recently. If this address can receive mail, it is on its way.",
+        );
+        setSendPending(false);
+        return;
+      }
+
+      void requestCode(true);
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [cooldown]);
+  }, [requestCode, userId]);
 
-  function onCodeChange(value: string) {
-    setCode(value);
-    setCodeError("");
-    setFormError("");
-  }
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setCodeError("");
-    setFormError("");
-
-    const parsed = verifyCodeSchema.safeParse({ code });
+  async function submitCode(value: string) {
+    if (verifyInFlight.current) return;
+    const parsed = verifyCodeSchema.safeParse({ code: value });
     if (!parsed.success) {
       setCodeError(parsed.error.issues[0]?.message ?? "Enter all six digits.");
       return;
     }
 
+    verifyInFlight.current = true;
     setPending(true);
+    setCodeError("");
+    setFormError("");
     try {
       await postAuthAction(
         "/api/auth/verify",
         z.object({ emailVerified: z.literal(true) }),
         parsed.data,
       );
-      router.replace("/dashboard");
+      const destination = safeInternalPath(nextPath) ?? "/dashboard";
       router.refresh();
+      router.replace(destination);
     } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 400) {
+      if (error instanceof ApiError && error.statusCode === 401) {
+        router.replace("/login");
+        router.refresh();
+      } else if (error instanceof ApiError && error.statusCode === 400) {
+        const failedAttempts = Math.min(5, getFailedAttempts(userId) + 1);
+        saveFailedAttempts(userId, failedAttempts);
+        setCodeExhausted(failedAttempts >= 5);
         setCodeError(
-          "That code couldn't be accepted. It may be incorrect, expired, already used, or past its five-attempt limit. Request a new code when the cooldown ends.",
+          failedAttempts >= 5
+            ? "This code can no longer be used. Request a new code when the resend timer allows."
+            : "We couldn't accept that code. It may be incorrect, expired, or already used. Request a new code if it no longer works.",
         );
       } else if (error instanceof ApiError && error.statusCode === 429) {
-        setFormError("Too many requests. Wait a little before trying again.");
+        setFormError(
+          error.retryAfterSeconds === undefined
+            ? "Too many verification attempts. Please wait before trying again."
+            : `Too many verification attempts. Try again in ${error.retryAfterSeconds} seconds.`,
+        );
       } else {
-        setFormError("We couldn't verify your email right now. Try again.");
+        setFormError(
+          "We couldn't verify your email. Check your connection and try again.",
+        );
       }
+      setCode("");
+      window.requestAnimationFrame(() => {
+        document.getElementById("verification-code")?.focus();
+      });
     } finally {
+      verifyInFlight.current = false;
       setPending(false);
     }
   }
 
-  async function onResend() {
+  function onCodeChange(value: string) {
+    setCode(value);
+    setCodeError("");
     setFormError("");
-    setResendPending(true);
-    try {
-      await postAuthAction(
-        "/api/auth/request-code",
-        z.object({ requested: z.boolean() }),
-      );
-      setCode("");
-      setCodeError("");
-      setCooldown(60);
-      setStatusMessage(
-        "If your account is eligible, a fresh code has been requested. It expires in 10 minutes.",
-      );
-    } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 429) {
-        setFormError("Too many requests. Wait a little before trying again.");
-      } else {
-        setFormError("We couldn't request a new code right now. Try again later.");
-      }
-    } finally {
-      setResendPending(false);
-    }
+    if (value.length === 6) void submitCode(value);
   }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitCode(code);
+  }
+
+  const resendLabel = sendPending
+    ? "Sending code"
+    : cooldown > 0
+      ? `${codeWasRequested && !automaticSendBlocked ? "Resend" : "Send code"} in ${cooldown}s`
+      : automaticSendBlocked
+        ? "Send code"
+        : codeWasRequested
+          ? "Resend code"
+          : "Send code";
 
   return (
     <Card className="w-full">
       <CardHeader>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Verify your email
-          <span className="text-primary">.</span>
+          Verify your email<span className="text-primary">.</span>
         </h1>
         <CardDescription>
-          Enter the six-digit code sent to your email address.
+          Enter the six-digit code sent to {formatMaskedEmail(email)}.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <p aria-live="polite" className="text-sm text-muted-foreground">
+        <p aria-live="polite" className="text-sm text-muted-foreground" role="status">
           {statusMessage}
         </p>
 
@@ -173,6 +355,8 @@ export function VerifyEmailForm({
               aria-describedby={codeError ? "verification-code-error" : undefined}
               aria-invalid={Boolean(codeError)}
               autoComplete="one-time-code"
+              autoFocus
+              disabled={pending || codeExhausted}
               id="verification-code"
               maxLength={6}
               onChange={onCodeChange}
@@ -186,11 +370,11 @@ export function VerifyEmailForm({
               </InputOTPGroup>
             </InputOTP>
             <p className="text-xs text-muted-foreground">
-              Codes expire after 10 minutes, work once, and allow up to five
-              attempts.
+              Code expires in 10 minutes. It can be used once.
             </p>
             {codeError && (
               <p
+                aria-live="assertive"
                 className="text-xs text-destructive"
                 id="verification-code-error"
                 role="alert"
@@ -201,12 +385,16 @@ export function VerifyEmailForm({
           </div>
 
           {formError && (
-            <p className="text-sm text-destructive" role="alert">
+            <p aria-live="assertive" className="text-sm text-destructive" role="alert">
               {formError}
             </p>
           )}
 
-          <Button className="w-full" disabled={pending} type="submit">
+          <Button
+            className="w-full"
+            disabled={pending || sendPending || codeExhausted || code.length !== 6}
+            type="submit"
+          >
             {pending && <LoaderCircle aria-hidden="true" className="animate-spin" />}
             {pending ? "Verifying" : "Verify email"}
           </Button>
@@ -214,25 +402,41 @@ export function VerifyEmailForm({
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           <Button
-            disabled={cooldown > 0 || resendPending}
-            onClick={onResend}
+            disabled={cooldown > 0 || sendPending || pending}
+            onClick={() => void requestCode(false)}
             type="button"
             variant="outline"
           >
-            {resendPending && (
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-            )}
-            {resendPending
-              ? "Requesting code"
-              : cooldown > 0
-                ? `Resend in ${cooldown}s`
-                : "Resend code"}
+            {sendPending && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+            {resendLabel}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
             {cooldown > 0
               ? `You can request another code in ${cooldown} seconds.`
               : "You can request a fresh code now."}
           </p>
+        </div>
+
+        {showDevelopmentNotice && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Development: emails aren&apos;t sent. Find the 6-digit code in the
+            terminal running `wrangler dev`.
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs">
+          <a
+            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href="/api/auth/logout"
+          >
+            Log out
+          </a>
+          <Link
+            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href="/api/auth/logout"
+          >
+            Use a different account
+          </Link>
         </div>
       </CardContent>
     </Card>

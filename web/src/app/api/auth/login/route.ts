@@ -3,7 +3,6 @@ import { loginSchema } from "@/lib/auth/validation";
 import {
   authErrorResponse,
   authSuccessResponse,
-  requestCodeQuietly,
   setSessionCookie,
   validationErrorResponse,
 } from "@/lib/auth/route-utils";
@@ -15,13 +14,9 @@ export async function POST(request: Request) {
 
   try {
     const account = await loginWithWorker(parsed.data);
-    const verificationSent = account.emailVerified
-      ? false
-      : await requestCodeQuietly(account.token);
     const response = authSuccessResponse({
       email: account.email,
       emailVerified: account.emailVerified,
-      verificationSent,
     });
     return setSessionCookie(response, account.token);
   } catch (error) {

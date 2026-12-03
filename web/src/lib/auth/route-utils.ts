@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { requestEmailCode } from "@/lib/api/auth";
+
 import { ApiError } from "@/lib/api/request";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "@/lib/auth/session";
 import type { z } from "zod";
@@ -25,10 +25,14 @@ export function authErrorResponse(
 ): NextResponse {
   if (error instanceof ApiError) {
     const status = error.statusCode >= 400 ? error.statusCode : 500;
-    return NextResponse.json(
+    const response = NextResponse.json(
       { success: false, message: error.message, errors: error.errors },
       { status },
     );
+    if (error.retryAfterSeconds !== undefined) {
+      response.headers.set("Retry-After", String(error.retryAfterSeconds));
+    }
+    return response;
   }
 
   return NextResponse.json(
@@ -68,13 +72,4 @@ export function clearSessionCookie(response: NextResponse): NextResponse {
     maxAge: 0,
   });
   return response;
-}
-
-export async function requestCodeQuietly(token: string): Promise<boolean> {
-  try {
-    await requestEmailCode(token);
-    return true;
-  } catch {
-    return false;
-  }
 }

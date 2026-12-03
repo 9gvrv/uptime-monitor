@@ -4,7 +4,6 @@ import { useRef, useState, type FormEvent, type Ref } from "react";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/request";
 import { loginSchema, signupSchema } from "@/lib/auth/validation";
+import { safeInternalPath } from "@/lib/auth/session-routing";
 
 type AuthMode = "login" | "signup";
 type AuthField = "email" | "password" | "confirmPassword";
@@ -27,7 +27,6 @@ const routeSuccessSchema = z.object({
   data: z.object({
     email: z.email(),
     emailVerified: z.boolean(),
-    verificationSent: z.boolean(),
   }),
 });
 
@@ -141,7 +140,13 @@ function PasswordInput({
   );
 }
 
-export function AuthCard({ mode }: { mode: AuthMode }) {
+export function AuthCard({
+  mode,
+  nextPath,
+}: {
+  mode: AuthMode;
+  nextPath: string | null;
+}) {
   const router = useRouter();
   const inputRefs = useRef<Partial<Record<AuthField, HTMLInputElement | null>>>({});
   const [values, setValues] = useState({
@@ -208,19 +213,13 @@ export function AuthCard({ mode }: { mode: AuthMode }) {
           : { email: parsed.data.email, password: parsed.data.password },
       );
 
-      if (!account.emailVerified && !account.verificationSent) {
-        toast.warning(
-          "Your account is ready, but a code could not be requested. Try again on the verification page.",
-        );
-      }
-
-      router.push(
-        account.emailVerified
-          ? "/dashboard"
-          : account.verificationSent
-            ? "/verify-email"
-            : "/verify-email?send=failed",
-      );
+      const safeNext = safeInternalPath(nextPath);
+      const destination = account.emailVerified
+        ? safeNext ?? "/dashboard"
+        : safeNext
+          ? `/verify-email?next=${encodeURIComponent(safeNext)}`
+          : "/verify-email";
+      router.replace(destination);
       router.refresh();
     } catch (error) {
       if (mode === "login") {
@@ -337,7 +336,13 @@ export function AuthCard({ mode }: { mode: AuthMode }) {
           {isSignup ? "Already have an account?" : "New to Uptime Monitor?"}{" "}
           <Link
             className="text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            href={isSignup ? "/login" : "/signup"}
+            href={
+              nextPath
+                ? `${isSignup ? "/login" : "/signup"}?next=${encodeURIComponent(nextPath)}`
+                : isSignup
+                  ? "/login"
+                  : "/signup"
+            }
           >
             {isSignup ? "Log in" : "Sign up"}
           </Link>

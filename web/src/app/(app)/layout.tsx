@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { DashboardQueryProvider } from "@/components/dashboard/query-provider";
-import { SESSION_COOKIE } from "@/lib/auth/session";
+import { getServerSessionUser } from "@/lib/auth/server-session";
 
 export const instant = false;
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) redirect("/login");
+  const user = await getServerSessionUser();
+  if (!user) redirect("/login");
+  if (!user.emailVerified) redirect("/verify-email");
 
   return (
     <DashboardQueryProvider>
-      <AppShell>{children}</AppShell>
+      <AppShell initialUser={user}>{children}</AppShell>
     </DashboardQueryProvider>
   );
 }

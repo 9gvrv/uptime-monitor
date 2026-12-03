@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { VerifyEmailForm } from "@/components/public/verify-email-form";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getServerSessionUser } from "@/lib/auth/server-session";
+import {
+  maskEmailAddress,
+  resolveSessionRedirect,
+  safeInternalPath,
+} from "@/lib/auth/session-routing";
 
 export const metadata: Metadata = {
   title: "Verify email",
@@ -10,14 +17,37 @@ export const metadata: Metadata = {
 };
 
 type VerifyEmailPageProps = {
-  searchParams: Promise<{ send?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 };
 
 async function VerifyEmailContent({
   searchParams,
 }: VerifyEmailPageProps) {
-  const query = await searchParams;
-  return <VerifyEmailForm codeRequestFailed={query.send === "failed"} />;
+  const [query, user] = await Promise.all([
+    searchParams,
+    getServerSessionUser(),
+  ]);
+  if (!user) redirect("/login");
+
+  const nextValue = typeof query.next === "string" ? query.next : null;
+  const nextPath = safeInternalPath(nextValue);
+  const params = new URLSearchParams();
+  if (nextValue) params.set("next", nextValue);
+  const redirectPath = resolveSessionRedirect(
+    "/verify-email",
+    params,
+    user.emailVerified ? "verified" : "unverified",
+  );
+  if (redirectPath) redirect(redirectPath);
+
+  return (
+    <VerifyEmailForm
+      email={maskEmailAddress(user.email)}
+      nextPath={nextPath}
+      showDevelopmentNotice={process.env.NODE_ENV !== "production"}
+      userId={user.id}
+    />
+  );
 }
 
 function VerifyEmailFallback() {
@@ -40,7 +70,7 @@ export default function VerifyEmailPage({
 }: VerifyEmailPageProps) {
   return (
     <section className="px-4 py-12 lg:px-6">
-      <div className="mx-auto w-full max-w-sm">
+      <div className="mx-auto w-full max-w-md">
         <Suspense fallback={<VerifyEmailFallback />}>
           <VerifyEmailContent searchParams={searchParams} />
         </Suspense>

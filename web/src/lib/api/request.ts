@@ -17,13 +17,33 @@ const errorEnvelopeSchema = z.object({
 export class ApiError extends Error {
   readonly errors: unknown[];
   readonly statusCode: number;
+  readonly retryAfterSeconds?: number;
 
-  constructor(message: string, errors: unknown[] = [], statusCode = 500) {
+  constructor(
+    message: string,
+    errors: unknown[] = [],
+    statusCode = 500,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = "ApiError";
     this.errors = errors;
     this.statusCode = statusCode;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+export function parseRetryAfterSeconds(
+  value: string | null,
+  now = Date.now(),
+): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp)
+    ? Math.max(0, Math.ceil((timestamp - now) / 1000))
+    : undefined;
 }
 
 const apiBaseUrl = (
@@ -68,7 +88,12 @@ export async function request<T>(
   try {
     body = await response.json();
   } catch {
-    throw new ApiError("The API returned an invalid response.", [], response.status);
+    throw new ApiError(
+      "The API returned an invalid response.",
+      [],
+      response.status,
+      parseRetryAfterSeconds(response.headers.get("Retry-After")),
+    );
   }
 
   const failure = errorEnvelopeSchema.safeParse(body);
@@ -77,6 +102,7 @@ export async function request<T>(
       failure.data.message,
       failure.data.errors,
       response.status,
+      parseRetryAfterSeconds(response.headers.get("Retry-After")),
     );
   }
 
@@ -85,6 +111,7 @@ export async function request<T>(
       `The request failed with status ${response.status}.`,
       [],
       response.status,
+      parseRetryAfterSeconds(response.headers.get("Retry-After")),
     );
   }
 
