@@ -89,7 +89,7 @@ export function ProductPreview() {
             <div className="grid min-w-0 grid-cols-1 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_18rem]">
               <aside className="hidden flex-col gap-6 border-b border-border bg-sidebar p-4 md:flex md:border-r md:border-b-0">
                 <div className="flex items-center gap-2 text-sm font-medium">
-                  <Activity aria-hidden="true" className="size-4 text-primary" />
+                  <Activity aria-hidden="true" className="size-4 text-muted-foreground" />
                   Sample workspace
                 </div>
                 <nav className="flex flex-col gap-1">
