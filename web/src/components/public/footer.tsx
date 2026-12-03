@@ -12,7 +12,7 @@ export function PublicFooter() {
               className="inline-flex w-fit items-center gap-2 text-sm font-semibold"
               href="/"
             >
-              <Activity aria-hidden="true" className="size-4 text-primary" />
+              <Activity aria-hidden="true" className="size-4 text-foreground" />
               {siteConfig.name}
             </Link>
             <p className="text-xs text-muted-foreground">{siteConfig.tagline}</p>
