@@ -16,7 +16,7 @@ import {
 
 export function PublicNavbar({ signedIn }: { signedIn: boolean }) {
   return (
-    <header className="sticky top-3 z-40 mx-auto w-full max-w-[1400px] px-4 sm:px-8 lg:px-12">
+    <header className="sticky top-3 z-40 mx-auto w-full max-w-[1400px] px-4 pt-3 sm:px-8 lg:px-12">
       <div className="flex min-h-14 items-center justify-between gap-4 rounded-xl border border-border bg-background/70 px-4 backdrop-blur sm:px-5">
         <Link
           aria-label={`${siteConfig.name} home`}
