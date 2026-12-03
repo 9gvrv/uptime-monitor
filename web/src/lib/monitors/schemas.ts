@@ -10,6 +10,7 @@ export const monitorStatusSchema = z.enum([
   "paused",
   "pending",
 ]);
+export const MONITOR_STATUSES = monitorStatusSchema.options;
 
 export const userSchema = z.object({
   id: z.number().positive(),
@@ -112,6 +113,7 @@ export type MonitorDashboardItem = {
   latestCheckStatus: CheckStatus | null;
   lastCheckedAt: string | null;
   checks: CheckHistoryItem[];
+  checksLoaded: boolean;
   uptime24h: number | null;
   averageResponseMs: number | null;
   certificate: CertificateInfo | null;

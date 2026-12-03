@@ -11,8 +11,8 @@ export function formatRelativeTime(value: string | null) {
   return `${Math.floor(seconds / 86_400)}d ago`;
 }
 
-export function formatUpdatedAgo(timestamp: number) {
-  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+export function formatUpdatedAgo(timestamp: number, now: number) {
+  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
   if (seconds < 60) return `Updated ${seconds}s ago`;
   if (seconds < 3_600) return `Updated ${Math.floor(seconds / 60)}m ago`;
   return `Updated ${Math.floor(seconds / 3_600)}h ago`;

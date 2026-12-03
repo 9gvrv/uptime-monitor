@@ -5,11 +5,13 @@ import {
   getMonitorSummary,
 } from "@/lib/monitors/api";
 import type {
+  CheckHistoryItem,
   CheckStatus,
   DashboardData,
   Monitor,
   MonitorDashboardItem,
   MonitorStatus,
+  MonitorSummary,
 } from "@/lib/monitors/schemas";
 
 const PAGE_SIZE = 100;
@@ -46,25 +48,29 @@ async function getCertificate(monitorId: number) {
 async function loadMonitorDetails(
   monitor: Monitor,
 ): Promise<MonitorDashboardItem> {
-  const [summaryResult, historyResult] = await Promise.allSettled([
-    getMonitorSummary(monitor.id),
-    getMonitorHistory(monitor.id, 30),
-  ]);
+  let summary: MonitorSummary | null = null;
+  let summaryFailed = false;
+  try {
+    summary = await getMonitorSummary(monitor.id);
+  } catch {
+    summaryFailed = true;
+  }
 
-  const summary =
-    summaryResult.status === "fulfilled" ? summaryResult.value : null;
-  const history =
-    historyResult.status === "fulfilled"
-      ? historyResult.value.healthChecks
-      : [];
+  let history: CheckHistoryItem[] = [];
+  let historyFailed = false;
+  try {
+    history = (await getMonitorHistory(monitor.id, 30)).healthChecks;
+  } catch {
+    historyFailed = true;
+  }
+
   const latestHistoryCheck = history[0] ?? null;
   const latestSummaryCheck = summary?.lastHealthCheckInfo ?? null;
   const latestCheckStatus =
     latestHistoryCheck?.status ?? latestSummaryCheck?.status ?? null;
   const lastCheckedAt =
     latestHistoryCheck?.checkedAt ?? latestSummaryCheck?.checkedAt ?? null;
-  const checksLoaded =
-    historyResult.status === "fulfilled" || summaryResult.status === "fulfilled";
+  const checksLoaded = !summaryFailed || !historyFailed;
 
   let certificate = null;
   if (
@@ -85,11 +91,11 @@ async function loadMonitorDetails(
     latestCheckStatus,
     lastCheckedAt,
     checks: history,
+    checksLoaded,
     uptime24h: summary?.uptimePercentage ?? null,
     averageResponseMs: summary?.overallStatus?.averageTotalMs ?? null,
     certificate,
-    detailsUnavailable:
-      summaryResult.status === "rejected" || historyResult.status === "rejected",
+    detailsUnavailable: summaryFailed || historyFailed,
   };
 }
 

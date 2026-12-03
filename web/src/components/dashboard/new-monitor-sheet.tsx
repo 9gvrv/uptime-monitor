@@ -203,8 +203,11 @@ export function NewMonitorSheet({
                 id="monitor-url"
                 maxLength={2048}
                 onBlur={() => {
-                  if (values.url && !/^https?:\/\//i.test(values.url)) {
-                    updateField("url", `https://${values.url}`);
+                  const url = values.url.trim();
+                  if (url && !/^https?:\/\//i.test(url)) {
+                    updateField("url", `https://${url}`);
+                  } else if (url !== values.url) {
+                    updateField("url", url);
                   }
                 }}
                 onChange={(event) => updateField("url", event.target.value)}

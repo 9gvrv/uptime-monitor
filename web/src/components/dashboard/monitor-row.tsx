@@ -64,9 +64,7 @@ export function MonitorRow({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-medium">{monitor.name}</h2>
-          {item.status && (
-            <span className="sr-only">{getStatusLabel(item.status)}</span>
-          )}
+
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <Badge className="h-5 shrink-0 px-1.5 text-[10px]" variant="outline">
@@ -85,7 +83,7 @@ export function MonitorRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        <Badge className="hidden font-normal sm:inline-flex" variant="secondary">
+        <Badge className="max-w-20 truncate px-1.5 text-[10px] font-normal sm:max-w-none sm:px-2 sm:text-xs" variant="secondary">
           {formatInterval(monitor.intervalSeconds)}
         </Badge>
         <div className="hidden md:block">
@@ -97,7 +95,7 @@ export function MonitorRow({
         {certificateExpiring && (
           <Badge
             aria-label={certificateExpired ? "Certificate expired" : "Certificate expiring soon"}
-            className="hidden sm:inline-flex"
+            className="max-w-12 shrink-0 px-1.5 text-[10px] sm:max-w-none sm:px-2 sm:text-xs"
             variant={certificateExpired ? "status-down" : "status-paused"}
           >
             <ShieldAlert aria-hidden="true" />

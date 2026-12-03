@@ -6,10 +6,12 @@ export function proxy(request: NextRequest) {
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   const isDashboard =
     pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isIncidents =
+    pathname === "/incidents" || pathname.startsWith("/incidents/");
   const isVerification = pathname === "/verify-email";
   const isAuthPage = pathname === "/login" || pathname === "/signup";
 
-  if ((isDashboard || isVerification) && !hasSession) {
+  if ((isDashboard || isIncidents || isVerification) && !hasSession) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
@@ -21,5 +23,11 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/signup", "/verify-email"],
+  matcher: [
+    "/dashboard/:path*",
+    "/incidents/:path*",
+    "/login",
+    "/signup",
+    "/verify-email",
+  ],
 };
