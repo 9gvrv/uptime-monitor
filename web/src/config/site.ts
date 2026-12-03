@@ -3,10 +3,6 @@ export const MIN_CHECK_INTERVAL_SECONDS = 30;
 export const MAX_CHECK_INTERVAL_SECONDS = 86_400;
 
 export function formatInterval(seconds: number): string {
-  if (seconds % 86_400 === 0) {
-    const days = seconds / 86_400;
-    return `${days} ${days === 1 ? "day" : "days"}`;
-  }
 
   if (seconds % 3_600 === 0) {
     const hours = seconds / 3_600;
