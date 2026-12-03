@@ -76,9 +76,10 @@
   // Each tick checks the monitors whose next_check_at has passed. The runner
   // reschedules them, so a monitor is only checked as often as its interval.
   // The hourly tick handles TLS certificate checks; each monitor is only due
-  // once a day via next_certificate_check_at.
+  // once a day via next_certificate_check_at. The daily tick rolls up complete
+  // UTC days into monitor_daily_stats before pruning expired raw checks.
   "triggers": {
-    "crons": ["* * * * *", "7 * * * *"]
+    "crons": ["* * * * *", "7 * * * *", "23 3 * * *"]
   },
 
   // Non-secret configuration. Secrets (DATABASE_URL, JWT_SECRET, Gmail OAuth
