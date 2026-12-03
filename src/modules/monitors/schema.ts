@@ -165,5 +165,9 @@ export const healthChecks = pgTable(
   },
   (table) => [
     index("ix_health_checks_monitor_id").on(table.monitorId, table.checkedAt),
+    // The retention cron deletes old rows by checked_at alone, independently
+    // of any monitor. Without a leading checked_at index that global DELETE
+    // would scan the whole table.
+    index("ix_health_checks_checked_at").on(table.checkedAt),
   ],
 );

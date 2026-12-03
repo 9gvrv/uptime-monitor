@@ -1,0 +1,302 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "885325a9-bb93-4458-9e84-287a9c1864fd",
+  "prevIds": [
+    "4ef2c12d-374e-451a-9f4d-00edcddb211a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "monitor_daily_stats"
+      ],
+      "writes": [
+        "s|tbl|public.monitor_daily_stats",
+        "n|tbl|public.monitor_daily_stats",
+        "e|tbl|public.monitor_daily_stats",
+        "n|rel|public.monitor_daily_stats",
+        "n|type|public.monitor_daily_stats",
+        "n|rel|public.monitor_daily_stats_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "health_checks",
+        "ix_health_checks_checked_at"
+      ],
+      "writes": [
+        "s|idx|public.ix_health_checks_checked_at",
+        "n|idx|public.ix_health_checks_checked_at",
+        "e|idx|public.ix_health_checks_checked_at",
+        "n|rel|public.ix_health_checks_checked_at"
+      ],
+      "reads": [
+        "n|tbl|public.health_checks",
+        "n|sch|public",
+        "n|col|public.health_checks.checked_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "monitor_daily_stats"
+      ],
+      "writes": [
+        "s|fk|public.monitor_daily_stats.monitor_daily_stats_monitor_id_monitors_id_fkey",
+        "n|fk|public.monitor_daily_stats.monitor_daily_stats_monitor_id_monitors_id_fkey",
+        "e|fk|public.monitor_daily_stats.monitor_daily_stats_monitor_id_monitors_id_fkey",
+        "n|con|public.monitor_daily_stats.monitor_daily_stats_monitor_id_monitors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.monitor_daily_stats",
+        "n|sch|public",
+        "n|tbl|public.monitors",
+        "n|sch|public",
+        "n|col|public.monitor_daily_stats.monitor_id",
+        "n|col|public.monitors.id",
+        "e|uniqueness|public.monitors.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "monitor_daily_stats",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "monitor_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "total_checks",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "up_checks",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "down_checks",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "degraded_checks",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "avg_ttfb_ms",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "avg_total_ms",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_checks",
+        "name": "ix_health_checks_checked_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "checked_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "monitor_daily_stats_monitor_id_monitors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "monitor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "monitors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_daily_stats",
+        "name": "monitor_daily_stats_pkey",
+        "columns": [
+          "monitor_id",
+          "day"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
