@@ -1282,6 +1282,16 @@ a {
   white-space: nowrap;
 }
 
+.app-loading-text {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.monitor-pill {
+  margin-top: 4px;
+}
+
 .app-skeleton {
   height: 88px;
   border-top: 1px solid var(--line);
