@@ -32,6 +32,25 @@ To opt into real local delivery, set `EMAIL_TRANSPORT=gmail` in the root
 `.dev.vars` and configure the Gmail OAuth credentials and sender address.
 Production defaults to Gmail; the Worker rejects log transport in production.
 
+## Cloudflare deployment
+
+This app uses server-side route handlers for auth and the API proxy, so deploy it
+as a Cloudflare Worker rather than a static Pages export. Vinext is initialized
+alongside Next.js; `bun run build:vinext` checks the Worker build locally.
+
+For Cloudflare Workers Builds, configure:
+
+- Root directory: `/web`
+- Build command: leave empty; the deploy script builds the app
+- Deploy command: `bun run deploy:vinext`
+- Preview command: `bunx vinext-cloudflare previews deploy`
+
+Set `NEXT_PUBLIC_API_URL` as a build variable for production and preview, using
+the API Worker base URL (for example,
+`https://uptime-monitor.zgaurav713.workers.dev`). It is public and is inlined at
+build time. Set `BUN_VERSION=1.4.4` only if you want to pin the build image's Bun
+version. Keep API database, JWT, and email secrets on the API Worker.
+
 ## Checks
 
 ```sh
