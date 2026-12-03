@@ -1,3 +1,4 @@
+import { Features } from "@/components/public/features";
 import { HowItWorks } from "@/components/public/how-it-works";
 import { TryItCard } from "@/components/public/try-it-card";
 
@@ -26,6 +27,7 @@ export default function LandingPage() {
         </div>
       </section>
       <HowItWorks />
+      <Features />
     </>
   );
 }
