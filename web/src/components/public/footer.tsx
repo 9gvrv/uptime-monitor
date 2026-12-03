@@ -5,7 +5,7 @@ import { siteConfig } from "@/config/site";
 export function PublicFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="flex w-full flex-col gap-6 px-4 py-8 lg:px-6">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 py-8 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex flex-col gap-2">
             <Link
