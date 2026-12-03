@@ -23,7 +23,7 @@ export function PublicNavbar({ signedIn }: { signedIn: boolean }) {
           className="inline-flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           href="/"
         >
-          <Activity aria-hidden="true" className="size-4 text-primary" />
+          <Activity aria-hidden="true" className="size-4 text-foreground" />
           <span>{siteConfig.name}</span>
         </Link>
 
