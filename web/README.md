@@ -36,7 +36,9 @@ Production defaults to Gmail; the Worker rejects log transport in production.
 
 This app uses server-side route handlers for auth and the API proxy, so deploy it
 as a Cloudflare Worker rather than a static Pages export. Vinext is initialized
-alongside Next.js; `bun run build:vinext` checks the Worker build locally.
+alongside Next.js; `bun run build:vinext` checks the Worker build locally. Its
+persistent data cache uses the `VINEXT_KV_CACHE` Workers KV binding configured in
+`vite.config.ts` and `cloudflare.config.ts`.
 
 For Cloudflare Workers Builds, configure:
 
