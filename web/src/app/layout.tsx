@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { siteConfig } from "@/config/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -16,8 +18,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Uptime Monitor — Styleguide",
-  description: "Design-system preview for the Uptime Monitor web app.",
+  title: {
+    default: `${siteConfig.name} — Website monitoring`,
+    template: `%s — ${siteConfig.name}`,
+  },
+  description: siteConfig.tagline,
+  openGraph: {
+    type: "website",
+    title: `${siteConfig.name} — Website monitoring`,
+    description: siteConfig.tagline,
+    siteName: siteConfig.name,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -29,7 +40,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-full bg-background font-sans text-foreground">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            {children}
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>
