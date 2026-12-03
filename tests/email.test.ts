@@ -36,6 +36,16 @@ const decodeRaw = (body: string) => {
   return atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
 };
 
+function spyOnConsole() {
+  return [
+    vi.spyOn(console, "log").mockImplementation(() => {}),
+    vi.spyOn(console, "info").mockImplementation(() => {}),
+    vi.spyOn(console, "warn").mockImplementation(() => {}),
+    vi.spyOn(console, "error").mockImplementation(() => {}),
+    vi.spyOn(console, "debug").mockImplementation(() => {}),
+  ];
+}
+
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
   mockFetch.mockReset();
@@ -43,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("sendEmail (Gmail API)", () => {
@@ -51,12 +62,18 @@ describe("sendEmail (Gmail API)", () => {
       .mockResolvedValueOnce(tokenResponse())
       .mockResolvedValueOnce(sendResponse());
 
-    await sendEmail(prodEnv(), {
-      to: "user@example.com",
-      subject: "Your verification code",
-      text: "Your verification code is 123456",
-    });
+    const consoleSpies = spyOnConsole();
+    await sendEmail(
+      prodEnv(),
+      {
+        to: "user@example.com",
+        subject: "Your verification code",
+        text: "Your verification code is 123456",
+      },
+      { developmentCode: "123456" },
+    );
 
+    expect(consoleSpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
     expect(mockFetch).toHaveBeenCalledTimes(2);
 
     const [tokenUrl, tokenInit] = mockFetch.mock.calls[0] as [string, any];
@@ -120,17 +137,53 @@ describe("sendEmail (Gmail API)", () => {
     expect(mime).toContain("<p>Service is down</p>");
   });
 
-  test("never calls Gmail outside production", async () => {
+  test("logs only the code line in the default development transport", async () => {
+    const [log, info, warn, error, debug] = spyOnConsole();
     await sendEmail(
-      { ...prodEnv(), NODE_ENV: "development" },
+      TEST_ENV,
       {
         to: "user@example.com",
-        subject: "Dev code",
-        text: "123456",
+        subject: "Private subject",
+        text: "Private message with code 123456",
       },
+      { developmentCode: "123456" },
     );
 
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(
+      "[dev-email] to=user@example.com code=123456",
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain("Private subject");
+    expect(JSON.stringify(info.mock.calls)).not.toContain("Private message");
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalled();
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  test("sends in development when Gmail transport is explicitly selected", async () => {
+    const consoleSpies = spyOnConsole();
+    mockFetch
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(sendResponse());
+
+    await sendEmail(
+      {
+        ...prodEnv(),
+        NODE_ENV: "development",
+        EMAIL_TRANSPORT: "gmail",
+      },
+      {
+        to: "user@example.com",
+        subject: "Private subject",
+        text: "Private message with code 123456",
+      },
+      { developmentCode: "123456" },
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(consoleSpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
   });
 
   test("fails clearly when Gmail credentials are absent", async () => {
@@ -142,10 +195,7 @@ describe("sendEmail (Gmail API)", () => {
 
     await expect(
       sendEmail(env, { to: "user@example.com", subject: "Test", text: "hi" }),
-    ).rejects.toMatchObject({
-      statusCode: 500,
-      message: "Email service is not configured",
-    });
+    ).rejects.toThrow("Invalid environment configuration");
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

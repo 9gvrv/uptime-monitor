@@ -11,13 +11,13 @@ const features = [
   {
     title: "HTTP and HTTPS checks",
     description: `Monitor public URLs every ${formatInterval(DEFAULT_CHECK_INTERVAL_SECONDS)} by default. Choose an interval from ${formatInterval(MIN_CHECK_INTERVAL_SECONDS)} to ${formatInterval(MAX_CHECK_INTERVAL_SECONDS)} and configure a timeout.`,
-    className: "md:col-span-3 md:row-span-2",
+    className: "md:col-span-4 md:row-span-2",
   },
   {
     title: "Response-time metrics",
     description:
       "See response timing and a rolling uptime percentage based on the last 24 hours of checks.",
-    className: "md:col-span-3",
+    className: "md:col-span-2",
   },
   {
     title: "Check history",
@@ -29,19 +29,19 @@ const features = [
     title: "TLS certificate monitoring",
     description:
       "Check HTTPS certificates and see a warning when expiry is within 30 days.",
-    className: "md:col-span-2",
+    className: "md:col-span-2 md:row-span-2",
   },
   {
     title: "Monitor groups",
     description:
       "Organize related monitors into groups and keep the list easier to scan.",
-    className: "md:col-span-2",
+    className: "md:col-span-4",
   },
   {
     title: "Verified accounts",
     description:
       "Verify your email before creating or managing monitors and groups.",
-    className: "md:col-span-3",
+    className: "md:col-span-2",
   },
 ] as const;
 
@@ -66,7 +66,7 @@ export function Features() {
           </p>
         </header>
 
-        <div className="grid auto-rows-fr gap-4 md:grid-cols-6">
+        <div className="grid gap-4 md:auto-rows-[minmax(10rem,1fr)] md:grid-cols-6">
           {features.map((feature) => (
             <Card className={feature.className} key={feature.title}>
               <CardContent className="flex h-full flex-col justify-between gap-8 pt-5">
@@ -89,7 +89,7 @@ export function Features() {
               </CardContent>
             </Card>
           ))}
-          <Card className="md:col-span-3">
+          <Card className="md:col-span-2">
             <CardContent className="flex h-full flex-col justify-between gap-8 pt-5">
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">

@@ -268,11 +268,15 @@ router.post(
     });
     if (!issued) return accepted();
 
-    await sendEmail(c.env, {
-      to: user.email,
-      subject: "Your uptime-monitor verification code",
-      text: `Your verification code is ${issued.code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
-    });
+    await sendEmail(
+      c.env,
+      {
+        to: user.email,
+        subject: "Your uptime-monitor verification code",
+        text: `Your verification code is ${issued.code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+      },
+      { developmentCode: issued.code },
+    );
 
     return accepted();
   },

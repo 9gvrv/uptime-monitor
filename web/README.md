@@ -20,10 +20,17 @@ Keep local credentials in ignored `.env.local` files. Do not commit them.
 
 ## Email verification in development
 
-The Worker does not send email outside production. When running it with
-`wrangler dev`, it writes the verification email (including the six-digit code)
-to the Worker terminal logs. Use that code on `/verify-email`; production
-email delivery uses the Worker’s configured email service.
+The Worker defaults to `EMAIL_TRANSPORT=log` in development and tests, so it
+never sends email and prints only one `[dev-email] to=... code=......` line.
+
+1. Start the Worker with `pnpm dev` in the repository root.
+2. Start this app with `bun run dev` in `web/`.
+3. Sign up, read the six-digit code in the Worker terminal, and enter it on
+   `/verify-email`.
+
+To opt into real local delivery, set `EMAIL_TRANSPORT=gmail` in the root
+`.dev.vars` and configure the Gmail OAuth credentials and sender address.
+Production defaults to Gmail; the Worker rejects log transport in production.
 
 ## Checks
 

@@ -85,15 +85,14 @@ async function handleProxy(request: Request, context: RouteContext) {
       NextResponse.redirect(new URL("/login", request.url), 303),
     );
   }
-  if (upstream.status === 403) {
-    return NextResponse.redirect(new URL("/verify-email", request.url), 303);
-  }
 
   const responseHeaders = new Headers({
     "Cache-Control": "no-store",
   });
   const responseType = upstream.headers.get("Content-Type");
   if (responseType) responseHeaders.set("Content-Type", responseType);
+  const retryAfter = upstream.headers.get("Retry-After");
+  if (retryAfter) responseHeaders.set("Retry-After", retryAfter);
 
   return new Response(upstream.body, {
     status: upstream.status,

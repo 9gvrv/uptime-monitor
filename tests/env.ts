@@ -1,7 +1,7 @@
 import type { Bindings } from "../src/config.js";
 
 /** Allows every request; tests that need throttling can override with a spy. */
-const unlimitedRateLimiter = (): RateLimit => ({
+const unlimitedRateLimiter = () => ({
   limit: async () => ({ success: true }),
 });
 

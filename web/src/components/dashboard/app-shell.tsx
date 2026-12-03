@@ -171,13 +171,20 @@ function AccountMenu({
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  initialUser,
+}: {
+  children: ReactNode;
+  initialUser: User;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { data: user } = useQuery({
+  const { data: user = initialUser } = useQuery({
     queryKey: queryKeys.session,
     queryFn: getSessionUser,
+    initialData: initialUser,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });

@@ -1,12 +1,16 @@
 import { Suspense, type ReactNode } from "react";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/auth/session";
 import { PublicFooter } from "@/components/public/footer";
 import { PublicNavbar } from "@/components/public/navbar";
+import { getServerSessionUser } from "@/lib/auth/server-session";
 
 async function SessionAwareNavbar() {
-  const signedIn = Boolean((await cookies()).get(SESSION_COOKIE)?.value);
-  return <PublicNavbar signedIn={signedIn} />;
+  const user = await getServerSessionUser().catch(() => null);
+  return (
+    <PublicNavbar
+      emailVerified={Boolean(user?.emailVerified)}
+      signedIn={Boolean(user)}
+    />
+  );
 }
 
 export default function PublicLayout({
@@ -16,7 +20,9 @@ export default function PublicLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <Suspense fallback={<PublicNavbar signedIn={false} />}>
+      <Suspense
+        fallback={<PublicNavbar emailVerified={false} signedIn={false} />}
+      >
         <SessionAwareNavbar />
       </Suspense>
       <main className="flex-1">{children}</main>
