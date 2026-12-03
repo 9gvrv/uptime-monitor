@@ -11,7 +11,7 @@ export default function LandingPage() {
     <>
       <section
         aria-labelledby="hero-title"
-        className="border-b border-border px-4 py-12 lg:px-6"
+        className="hero-grid border-b border-border px-4 py-12 lg:px-6"
       >
         <div className="flex w-full flex-col gap-8">
           <div className="flex max-w-3xl flex-col gap-4">
