@@ -1,27 +1,31 @@
+import { HowItWorks } from "@/components/public/how-it-works";
 import { TryItCard } from "@/components/public/try-it-card";
 
 export default function LandingPage() {
   return (
-    <section
-      aria-labelledby="hero-title"
-      className="border-b border-border px-4 py-12 lg:px-6"
-    >
-      <div className="flex w-full flex-col gap-8">
-        <div className="flex max-w-3xl flex-col gap-4">
-          <h1
-            className="text-2xl font-semibold tracking-tight"
-            id="hero-title"
-          >
-            Website monitoring without the noise
-            <span className="text-primary">.</span>
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Check a URL once, then track availability, response time, and
-            certificate expiry over time.
-          </p>
+    <>
+      <section
+        aria-labelledby="hero-title"
+        className="border-b border-border px-4 py-12 lg:px-6"
+      >
+        <div className="flex w-full flex-col gap-8">
+          <div className="flex max-w-3xl flex-col gap-4">
+            <h1
+              className="text-2xl font-semibold tracking-tight"
+              id="hero-title"
+            >
+              Website monitoring without the noise
+              <span className="text-primary">.</span>
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Check a URL once, then track availability, response time, and
+              certificate expiry over time.
+            </p>
+          </div>
+          <TryItCard />
         </div>
-        <TryItCard />
-      </div>
-    </section>
+      </section>
+      <HowItWorks />
+    </>
   );
 }
