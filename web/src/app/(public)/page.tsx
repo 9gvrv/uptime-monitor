@@ -1,4 +1,5 @@
 import { CertificateSpotlight } from "@/components/public/certificate-spotlight";
+import { Faq } from "@/components/public/faq";
 import { Features } from "@/components/public/features";
 import { HowItWorks } from "@/components/public/how-it-works";
 import { ProductPreview } from "@/components/public/product-preview";
@@ -32,6 +33,7 @@ export default function LandingPage() {
       <Features />
       <ProductPreview />
       <CertificateSpotlight />
+      <Faq />
     </>
   );
 }
