@@ -214,7 +214,13 @@ export function AuthCard({ mode }: { mode: AuthMode }) {
         );
       }
 
-      router.push(account.emailVerified ? "/dashboard" : "/verify-email");
+      router.push(
+        account.emailVerified
+          ? "/dashboard"
+          : account.verificationSent
+            ? "/verify-email"
+            : "/verify-email?send=failed",
+      );
       router.refresh();
     } catch (error) {
       if (mode === "login") {
