@@ -62,7 +62,7 @@ export interface CurrentUser {
 
 interface RequestOptions {
   method?: "GET" | "POST";
-  body?: Record<string, unknown>;
+  body?: object;
   token?: string | null;
 }
 
