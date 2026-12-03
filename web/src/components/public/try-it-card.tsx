@@ -12,16 +12,9 @@ import Link from "next/link";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_CHECK_INTERVAL_SECONDS, formatInterval } from "@/config/site";
 import { tryCheck, type CheckResult } from "@/lib/api/check";
 import { ApiError } from "@/lib/api/request";
 
@@ -48,17 +41,9 @@ const checkUrlSchema = z
   .url("Enter a valid website address.")
   .max(2048, "The address must be 2,048 characters or fewer.")
   .refine(isHttpUrl, "Use an http or https address.")
-  .refine(
-    hasNoCredentials,
-    "Remove any username or password from the address.",
-  );
+  .refine(hasNoCredentials, "Remove any username or password from the address.");
 
-const examples = ["https://example.com", "https://github.com"];
-
-const checkErrorCopy: Record<
-  NonNullable<CheckResult["error"]>["type"],
-  string
-> = {
+const failureCopy: Record<NonNullable<CheckResult["error"]>["type"], string> = {
   invalid_url: "This address is not valid.",
   blocked_host: "This destination is not available for public checks.",
   dns_failure: "The domain could not be found.",
@@ -68,11 +53,41 @@ const checkErrorCopy: Record<
   unexpected_status: "The site returned an unexpected HTTP status.",
 };
 
+const matchingErrorTerms: Record<
+  NonNullable<CheckResult["error"]>["type"],
+  string[]
+> = {
+  invalid_url: ["url", "address"],
+  blocked_host: ["blocked", "private", "public check"],
+  dns_failure: ["domain", "dns", "resolve", "enotfound"],
+  timeout: ["timeout", "timed out"],
+  network_error: ["network", "connect", "connection"],
+  too_many_redirects: ["redirect"],
+  unexpected_status: ["status", "http"],
+};
+
 function normalizeUrl(value: string): string {
   const trimmed = value.trim();
   return /^[a-z][a-z\d+.-]*:/i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
+}
+
+function errorMessage(result: CheckResult): string {
+  if (!result.error) {
+    return "The site did not return a healthy response.";
+  }
+
+  const detail = result.error.message.trim();
+  const isAlreadySpecific = matchingErrorTerms[result.error.type].some((term) =>
+    detail.toLowerCase().includes(term),
+  );
+
+  if (!detail || isAlreadySpecific) {
+    return detail || failureCopy[result.error.type];
+  }
+
+  return `${failureCopy[result.error.type]} ${detail}`;
 }
 
 function statusBadge(result: CheckResult) {
@@ -102,65 +117,92 @@ function statusBadge(result: CheckResult) {
   );
 }
 
+function statusSentence(result: CheckResult): string {
+  if (result.status === "up") {
+    return "The website responded successfully.";
+  }
+
+  if (result.status === "degraded") {
+    return "The website responded, but the check was degraded.";
+  }
+
+  return "The check did not receive a healthy response.";
+}
+
+function StatCard({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-28 min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function CheckResultPanel({ result }: { result: CheckResult }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {statusBadge(result)}
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {result.statusCode === null
-            ? "No HTTP response"
-            : `HTTP ${result.statusCode}`}
-        </span>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">URL checked</span>
-          <span className="break-all font-mono text-xs">
-            {result.finalUrl ?? result.url}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 sm:items-end">
-          <span className="text-xs text-muted-foreground">Response time</span>
-          <span className="font-mono text-sm tabular-nums">
-            {result.timings.totalMs} ms
-          </span>
-          <span className="text-xs text-muted-foreground">
-            Checked {new Date(result.checkedAt).toLocaleString()}
-          </span>
-        </div>
-      </div>
-
-      {result.error && (
-        <div className="flex flex-col gap-1 border-t border-border pt-3">
-          <p className="text-sm font-medium">
-            {checkErrorCopy[result.error.type]}
+    <div className="flex flex-col gap-3">
+      <p className="break-all font-mono text-xs text-muted-foreground">
+        {result.finalUrl ?? result.url}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Status">
+          <div className="flex flex-col items-start gap-2">
+            {statusBadge(result)}
+            <p className="text-xs text-muted-foreground">
+              {statusSentence(result)}
+            </p>
+          </div>
+        </StatCard>
+        <StatCard
+          label={result.statusCode === null ? "Failed after" : "Response time"}
+        >
+          <p className="font-mono text-2xl font-medium tabular-nums tracking-tight">
+            {result.timings.totalMs} <span className="text-sm">ms</span>
           </p>
-          <p className="text-xs text-muted-foreground">
-            Check detail: {result.error.message}
+        </StatCard>
+        <StatCard label="HTTP status">
+          <p className="font-mono text-2xl font-medium tabular-nums tracking-tight">
+            {result.statusCode === null ? "No response" : result.statusCode}
           </p>
+        </StatCard>
+        <StatCard label="Checked">
+          <p className="font-mono text-sm tabular-nums">
+            {new Date(result.checkedAt).toLocaleString()}
+          </p>
+        </StatCard>
+      </div>
+      {result.error ? (
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{errorMessage(result)}</p>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
 
 function ResultSkeleton() {
   return (
-    <div
-      aria-label="Website check loading"
-      className="flex min-h-36 flex-col justify-center gap-4 rounded-lg border border-border bg-muted p-4"
-      role="status"
-    >
-      <div className="flex items-center justify-between gap-4">
-        <Skeleton className="h-5 w-20" />
-        <Skeleton className="h-4 w-28" />
+    <div aria-label="Website check loading" className="flex flex-col gap-3" role="status">
+      <Skeleton className="h-4 w-2/3" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div
+            className="flex min-h-28 flex-col gap-3 rounded-xl border border-border bg-card p-4"
+            key={index}
+          >
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-6 w-24" />
+            <Skeleton className="h-3 w-full" />
+          </div>
+        ))}
       </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
+      <Skeleton className="h-16 rounded-xl" />
     </div>
   );
 }
@@ -218,114 +260,89 @@ export function TryItCard() {
   }
 
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Try a website check</CardTitle>
-        <CardDescription>
-          Run one check now. The result is not saved.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="try-url">Website URL</Label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="relative flex-1">
-                <Globe2
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  aria-describedby={fieldError ? "try-url-error" : undefined}
-                  aria-invalid={Boolean(fieldError)}
-                  className="pl-9"
-                  autoComplete="url"
-                  id="try-url"
-                  inputMode="url"
-                  onChange={(event) => {
-                    setUrl(event.target.value);
-                    setFieldError("");
-                    setRequestError("");
-                  }}
-                  placeholder="https://example.com"
-                  ref={inputRef}
-                  value={url}
-                />
-              </div>
-              <Button className="sm:min-w-24" disabled={loading} type="submit">
-                {loading ? (
-                  <LoaderCircle aria-hidden="true" className="animate-spin" />
-                ) : null}
-                {loading ? "Checking" : "Check"}
-              </Button>
-            </div>
-            {fieldError && (
-              <p
-                className="text-xs text-destructive"
-                id="try-url-error"
-                role="alert"
-              >
-                {fieldError}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              Try an example:
-            </span>
-            {examples.map((example) => (
-              <Button
-                className="font-mono"
-                key={example}
-                onClick={() => {
-                  setUrl(example);
-                  setFieldError("");
-                  setRequestError("");
-                }}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                {example}
-              </Button>
-            ))}
-          </div>
-        </form>
-
-        <div
-          aria-busy={loading}
-          aria-live="polite"
-          className="min-h-36"
-        >
-          {loading ? (
-            <ResultSkeleton />
-          ) : result ? (
-            <CheckResultPanel result={result} />
-          ) : requestError ? (
-            <div
-              className="flex min-h-36 items-center rounded-lg border border-border bg-muted p-4"
-              role="alert"
-            >
-              <p className="text-sm">{requestError}</p>
-            </div>
-          ) : (
-            <div className="flex min-h-36 items-center rounded-lg border border-dashed border-border p-4">
-              <p className="text-sm text-muted-foreground">
-                Your check result will appear here.
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col items-start justify-between gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
-          <p className="text-sm text-muted-foreground">
-            Results aren&apos;t saved. Want to monitor this URL continuously?
-          </p>
-          <Button asChild size="sm">
-            <Link href="/signup">Sign up</Link>
+    <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4">
+      <p className="text-sm text-muted-foreground">Try it out</p>
+      <form className="w-full max-w-2xl" onSubmit={onSubmit}>
+        <label className="sr-only" htmlFor="try-url">
+          Website URL
+        </label>
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-1.5 transition-shadow focus-within:ring-2 focus-within:ring-ring/50">
+          <Globe2
+            aria-hidden="true"
+            className="ml-2 size-4 shrink-0 text-muted-foreground"
+          />
+          <Input
+            aria-describedby={fieldError ? "try-url-error" : undefined}
+            aria-invalid={Boolean(fieldError)}
+            autoComplete="url"
+            className="h-11 border-0 bg-transparent px-2 text-sm shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
+            id="try-url"
+            inputMode="url"
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setFieldError("");
+              setRequestError("");
+            }}
+            placeholder="example.com"
+            ref={inputRef}
+            value={url}
+          />
+          <Button className="h-11 rounded-lg px-5" disabled={loading} type="submit">
+            {loading ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : null}
+            {loading ? "Checking" : "Check"}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+        {fieldError ? (
+          <p
+            className="mt-2 text-left text-sm text-destructive"
+            id="try-url-error"
+            role="alert"
+          >
+            {fieldError}
+          </p>
+        ) : null}
+      </form>
+      <p className="text-center text-sm text-muted-foreground">
+        No account needed. Nothing is saved.
+      </p>
+
+      {requestError ? (
+        <p className="w-full max-w-2xl text-center text-sm text-destructive" role="alert">
+          {requestError}
+        </p>
+      ) : null}
+
+      <div
+        aria-busy={loading}
+        aria-live="polite"
+        className="w-full"
+      >
+        {loading ? (
+          <ResultSkeleton />
+        ) : result ? (
+          <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
+            <CheckResultPanel result={result} />
+          </div>
+        ) : null}
+      </div>
+
+      {result ? (
+        <div className="flex w-full flex-col items-start justify-between gap-4 rounded-xl bg-muted/40 p-4 sm:flex-row sm:items-center">
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Want this checked automatically? Monitors run every {formatInterval(DEFAULT_CHECK_INTERVAL_SECONDS)} by default, with history and certificate expiry.
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button asChild>
+              <Link href="/signup">Sign up</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href="/login">Log in</Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
