@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -429,18 +428,22 @@ export function VerifyEmailForm({
         )}
 
         <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs">
-          <a
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            href="/api/auth/logout"
-          >
-            Log out
-          </a>
-          <Link
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            href="/api/auth/logout"
-          >
-            Use a different account
-          </Link>
+          <form action="/api/auth/logout" method="post">
+            <button
+              className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              type="submit"
+            >
+              Log out
+            </button>
+          </form>
+          <form action="/api/auth/logout" method="post">
+            <button
+              className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              type="submit"
+            >
+              Use a different account
+            </button>
+          </form>
         </div>
       </CardContent>
     </Card>

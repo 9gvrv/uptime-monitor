@@ -109,6 +109,18 @@ function AccountMenu({
   compact?: boolean;
 }) {
   const email = user?.email;
+  const router = useRouter();
+
+  async function signOut() {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) return;
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      router.refresh();
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -160,11 +172,13 @@ function AccountMenu({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href="/api/auth/logout">
-            <LogOut aria-hidden="true" />
-            Log out
-          </a>
+        <DropdownMenuItem
+          onSelect={() => {
+            void signOut();
+          }}
+        >
+          <LogOut aria-hidden="true" />
+          Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
