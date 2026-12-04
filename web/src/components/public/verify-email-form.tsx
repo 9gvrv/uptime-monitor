@@ -213,9 +213,11 @@ export function VerifyEmailForm({
               : "We couldn't request a code.",
           );
           setFormError(
-            automatic
-              ? "We couldn't request a code automatically. Use Send code to try again."
-              : "We couldn't request a code. Check your connection and try again.",
+            error instanceof ApiError
+              ? error.message
+              : automatic
+                ? "We couldn't request a code automatically. Use Send code to try again."
+                : "We couldn't request a code. Check your connection and try again.",
           );
         }
       } finally {
@@ -298,7 +300,9 @@ export function VerifyEmailForm({
         );
       } else {
         setFormError(
-          "We couldn't verify your email. Check your connection and try again.",
+          error instanceof ApiError
+            ? error.message
+            : "We couldn't verify your email. Check your connection and try again.",
         );
       }
       setCode("");

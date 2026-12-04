@@ -46,11 +46,26 @@ export function parseRetryAfterSeconds(
     : undefined;
 }
 
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+// `NEXT_PUBLIC_*` values are inlined at build time. Falling back to
+// localhost in a production build silently pointed the deployed Worker at a
+// host it can never reach, so production fails loudly instead.
 const apiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787"
+  configuredApiBaseUrl ||
+  (process.env.NODE_ENV === "production" ? "" : "http://localhost:8787")
 ).replace(/\/+$/, "");
 
 export function apiUrl(path: string): string {
+  if (!apiBaseUrl) {
+    throw new ApiError(
+      "The API URL is not configured for this deployment. Set " +
+        "NEXT_PUBLIC_API_URL as a build variable.",
+      [],
+      500,
+    );
+  }
+
   return `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
@@ -65,9 +80,13 @@ export async function request<T>(
     headers.set("Content-Type", "application/json");
   }
 
+  // Resolved before the try block so a missing deployment configuration
+  // surfaces as its own error instead of "Could not reach the API service".
+  const url = apiUrl(path);
+
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), {
+    response = await fetch(url, {
       ...init,
       headers,
       cache: "no-store",

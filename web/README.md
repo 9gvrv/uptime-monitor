@@ -47,11 +47,38 @@ For Cloudflare Workers Builds, configure:
 - Deploy command: `bun run deploy:vinext`
 - Preview command: `bunx vinext-cloudflare previews deploy`
 
-Set `NEXT_PUBLIC_API_URL` as a build variable for production and preview, using
-the API Worker base URL (for example,
+Set `NEXT_PUBLIC_API_URL` as a **build variable** for production and preview,
+using the API Worker base URL (for example,
 `https://uptime-monitor.zgaurav713.workers.dev`). It is public and is inlined at
-build time. Set `BUN_VERSION=1.4.4` only if you want to pin the build image's Bun
-version. Keep API database, JWT, and email secrets on the API Worker.
+build time, so it must be present when `bun run deploy:vinext` runs, not just at
+request time. A production build without it fails with a clear
+`NEXT_PUBLIC_API_URL is not configured` error instead of silently calling
+`localhost`. Set `BUN_VERSION=1.4.4` only if you want to pin the build image's
+Bun version. Keep API database, JWT, and email secrets on the API Worker.
+
+### Calling the API Worker from the web Worker
+
+The web Worker calls the API through its public URL. Both Workers live on the
+same `*.workers.dev` zone, and Cloudflare rejects same-zone Worker-to-Worker
+fetches with `error code: 1042` unless the caller enables the
+`global_fetch_strictly_public` compatibility flag. That flag is set in
+`cloudflare.config.ts`; keep it when changing the Worker configuration. (The
+alternative is a service binding, but this app also calls the API directly from
+the browser for try-it checks, so the public URL must stay configured.)
+
+### Troubleshooting
+
+- **Signup says "The API returned an invalid response."** The web Worker reached
+  a non-JSON response from the API. Check that `NEXT_PUBLIC_API_URL` is set as a
+  build variable and that `global_fetch_strictly_public` is present. Without
+  them the fetch returns `error code: 1042` or `1003` (localhost).
+- **Login says the details are wrong when they are not.** A 401 is the only
+  credentials error; other failures now show the upstream message.
+- **No verification email.** The API Worker sends the code; confirm the API's
+  `EMAIL_FROM` matches the Gmail account behind `GMAIL_REFRESH_TOKEN`, check
+  spam/promotions, and remember that Google OAuth apps in Testing mode expire
+  refresh tokens after about seven days. The API logs `Gmail rejected email` /
+  `Gmail token request rejected` when this is the cause.
 
 ## Checks
 

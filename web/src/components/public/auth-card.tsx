@@ -223,8 +223,15 @@ export function AuthCard({
       router.refresh();
     } catch (error) {
       if (mode === "login") {
+        // A 401 is the only response that means the credentials are wrong.
+        // Surface other failures (missing API URL, upstream 5xx, network)
+        // instead of telling the user their password is bad.
         setFormError(
-          "We couldn't log you in with those details. Check your email and password and try again.",
+          error instanceof ApiError && error.statusCode === 401
+            ? "We couldn't log you in with those details. Check your email and password and try again."
+            : error instanceof ApiError
+              ? error.message
+              : "We couldn't log you in right now. Please try again.",
         );
         inputRefs.current.email?.focus();
       } else if (error instanceof ApiError) {
