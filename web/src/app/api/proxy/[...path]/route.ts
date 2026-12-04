@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/route-utils";
 
 const allowedPath =
-  /^(?:monitors(?:\/\d+(?:\/(?:summary|checks|certificate|check))?)?|groups(?:\/\d+)?|auth\/me)$/;
+  /^(?:monitors(?:\/\d+(?:\/(?:summary|check|certificate))?)?|groups(?:\/\d+)?|auth\/me)$/;
 const allowedMethods = new Set(["GET", "POST", "PUT", "DELETE"]);
 const allowedQueryKeys = new Set([
   "page",

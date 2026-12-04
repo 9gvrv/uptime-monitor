@@ -28,7 +28,7 @@ export function getMonitorSummary(monitorId: number) {
 export function getMonitorHistory(monitorId: number, limit = 30) {
   const query = new URLSearchParams({ limit: String(limit) });
   return proxyRequest(
-    `/monitors/${monitorId}/checks?${query}`,
+    `/monitors/${monitorId}/check?${query}`,
     historyResponseSchema,
   );
 }
