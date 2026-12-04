@@ -1,7 +1,11 @@
 "use client";
 
-import { useState, type PointerEvent } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { type PointerEvent, useState } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { CheckHistoryItem, CheckStatus } from "@/lib/monitors/schemas";
 import { formatCheckTime } from "@/lib/monitors/time";
 
@@ -15,15 +19,20 @@ function getAccessibleSummary(checks: CheckHistoryItem[]) {
   const counts = { up: 0, down: 0, degraded: 0 };
   for (const check of checks) counts[check.status] += 1;
 
-  if (checks.length === 0) return "Last 30 checks: no checks yet";
-  return `Last 30 checks: ${counts.up} up, ${counts.down} down, ${counts.degraded} degraded`;
+  if (checks.length === 0) return "No checks yet";
+  const label =
+    checks.length === 1 ? "Last check" : `Last ${checks.length} checks`;
+  return `${label}: ${counts.up} up, ${counts.down} down, ${counts.degraded} degraded`;
 }
 
 export function UptimeBar({ checks }: { checks: CheckHistoryItem[] }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const chronological = checks.slice(0, 30).reverse();
   const slots: (CheckHistoryItem | null)[] = [
-    ...Array.from({ length: Math.max(0, 30 - chronological.length) }, () => null),
+    ...Array.from(
+      { length: Math.max(0, 30 - chronological.length) },
+      () => null,
+    ),
     ...chronological,
   ];
   const hoveredCheck = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -64,12 +73,26 @@ export function UptimeBar({ checks }: { checks: CheckHistoryItem[] }) {
       <TooltipContent className="flex flex-col items-start gap-1" side="top">
         {hoveredCheck ? (
           <>
-            <span className="font-medium capitalize">{hoveredCheck.status}</span>
+            <span className="font-medium capitalize">
+              {hoveredCheck.status}
+            </span>
             <span>{formatCheckTime(hoveredCheck.checkedAt)}</span>
-            <span>{hoveredCheck.totalMs} ms</span>
+            <span>
+              {hoveredCheck.statusCode === null
+                ? ""
+                : `HTTP ${hoveredCheck.statusCode} · `}
+              {hoveredCheck.totalMs} ms
+            </span>
+            {hoveredCheck.errorMessage && (
+              <span className="max-w-56 text-wrap">
+                {hoveredCheck.errorMessage}
+              </span>
+            )}
           </>
+        ) : checks.length === 0 ? (
+          <span>No checks yet</span>
         ) : (
-          <span>No check data</span>
+          <span>No check in this slot</span>
         )}
       </TooltipContent>
     </Tooltip>
