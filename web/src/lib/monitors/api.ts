@@ -27,6 +27,7 @@ export function getMonitorSummary(monitorId: number) {
 
 export function getMonitorHistory(monitorId: number, limit = 30) {
   const query = new URLSearchParams({ limit: String(limit) });
+  // The Worker exposes check history on the singular /:id/check route.
   return proxyRequest(
     `/monitors/${monitorId}/check?${query}`,
     historyResponseSchema,
